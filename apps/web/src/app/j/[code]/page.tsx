@@ -8,8 +8,8 @@ export default async function Join({ params }: { params: Promise<{ code: string 
   const { code } = await params;
   return (
     <>
-      <header className="nav">
-        <div className="container"><Link className="mark" href="/">Pay Me Back</Link></div>
+      <header className="nav nav--float">
+        <div className="container"><Link className="mark" href="/"><span className="mark__icon" aria-hidden="true">$</span>Pay Me Back</Link></div>
       </header>
       <main className="container scan">
         <h1>Which one's yours?</h1>

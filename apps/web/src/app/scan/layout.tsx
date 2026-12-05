@@ -9,5 +9,10 @@ export default async function ScanLayout({
   children: React.ReactNode;
 }) {
   if (!(await getUser())) redirect("/signin");
-  return <ScanProvider>{children}</ScanProvider>;
+  return (
+    <ScanProvider>
+      <div className="app-bg" aria-hidden="true" />
+      {children}
+    </ScanProvider>
+  );
 }

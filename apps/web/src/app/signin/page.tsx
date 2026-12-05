@@ -17,9 +17,9 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
   const { error, detail } = await searchParams;
   return (
     <>
-      <header className="nav">
+      <header className="nav nav--float">
         <div className="container">
-          <Link className="mark" href="/">Pay Me Back</Link>
+          <Link className="mark" href="/"><span className="mark__icon" aria-hidden="true">$</span>Pay Me Back</Link>
           <Link href="/">Back to home</Link>
         </div>
       </header>
@@ -28,7 +28,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
         <p className="lead">Hosts sign in with Google. Everyone you invite just opens your link, no account needed.</p>
         {error && <p role="alert">{ERRORS[error] ?? ERRORS.failed}</p>}
         {detail && process.env.NODE_ENV !== "production" && <p className="form-status"><code>{detail}</code></p>}
-        <p><a className="btn btn--primary" href="/api/auth/google">Continue with Google</a></p>
+        <p><a className="btn btn--primary btn--lg" href="/api/auth/google">Continue with Google</a></p>
       </main>
     </>
   );

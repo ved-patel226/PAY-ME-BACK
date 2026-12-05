@@ -24,7 +24,20 @@ export function ImageCapture() {
 
   return (
     <label className={styles.picker}>
-      Upload receipt
+      <span className={styles.art} aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/receipt.png"
+          alt=""
+          width={433}
+          height={1083}
+          draggable={false}
+        />
+        {/* <span className={styles.scanline} /> */}
+      </span>
+      <span className={styles.title}>Snap or upload the receipt</span>
+      <span className={styles.sub}>A flat, well-lit photo works best.</span>
+      <span className={styles.cta}>Upload receipt</span>
       <input
         type="file"
         accept="image/*"
