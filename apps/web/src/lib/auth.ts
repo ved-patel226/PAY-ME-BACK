@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export interface SessionUser { sub: string; email: string; name: string }
+export interface SessionUser { sub: string; email: string; name: string; picture?: string }
 
 export const SESSION_COOKIE = "pmb_session";
 const MAX_AGE = 60 * 60 * 24 * 30;
@@ -28,7 +28,7 @@ function decodeSession(token: string | undefined): SessionUser | null {
   try {
     const d = JSON.parse(Buffer.from(payload, "base64url").toString());
     if (typeof d.exp !== "number" || d.exp < Date.now()) return null;
-    return { sub: d.sub, email: d.email, name: d.name };
+    return { sub: d.sub, email: d.email, name: d.name, picture: typeof d.picture === "string" ? d.picture : undefined };
   } catch {
     return null;
   }

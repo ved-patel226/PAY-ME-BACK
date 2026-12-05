@@ -30,10 +30,72 @@ export interface ParticipantDoc {
   id: string;
   name: string;
   phone: string;
+  /** Small JPEG data URL (client-resized), required feet photo. */
+  image?: string;
   /** Indexes into the receipt's items. */
   items: number[];
   joined_at: Date;
+  /** Instagram handle without the @, mentioned if their photo is posted. */
+  ig_username?: string;
+  /** When they explicitly agreed that their photo is posted if they don't pay in time. */
+  consent_at?: Date;
+  /** When they withdrew that consent. The agent never posts after this. */
+  consent_revoked_at?: Date;
+  /** They confirmed they are 18 or older. */
+  adult?: boolean;
+  /** Set by the host once they've paid. */
+  paid_at?: Date;
+  /** Instagram media id, once their photo was posted. */
+  published_media_id?: string;
 }
+
+/** Public state of one payment agent, written by services/agent (payAgent.ts). Holds no phones, photos or handles. */
+export interface AgentDoc {
+  code: string;
+  merchant: string | null;
+  status: "running" | "finished";
+  mode: "dry" | "live";
+  started_at: Date;
+  deadline_at: Date;
+  heartbeat_ms: number;
+  heartbeats: number;
+  last_heartbeat_at: Date | null;
+  next_heartbeat_at: Date | null;
+  thinking: string | null;
+  activity: string;
+  participants: {
+    id: string; name: string; owed_cents: number; paid: boolean; reminders: number;
+    consent: "given" | "revoked" | "missing";
+    penalty: "waiting" | "paid" | "blocked" | "publishing" | "posted" | "dry_run" | "failed";
+    penalty_note?: string; post_url?: string;
+  }[];
+  log: { at: Date; kind: string; text: string }[];
+  finished_at?: Date;
+  updated_at: Date;
+}
+
+export async function agentsCol() {
+  return (await getDb()).collection<AgentDoc>("pay_agents");
+}
+/** One receipt being split: its own document in the `receipts` collection, with every participant embedded. */
+export interface ReceiptDoc {
+  /** Public share code used in /j/[code]. */
+  code: string;
+  host_token: string;
+  /** Google account (`sub`) and email of the host who scanned it. */
+  host_sub: string;
+  host_email: string;
+  status: "active" | "closed";
+  /** Whether the host has pressed Start. */
+  started: boolean;
+  started_at?: Date;
+  /** Everything read from the scanned receipt: merchant, items, totals. */
+  receipt: import("./receipt").Receipt;
+  /** Each participant: name, phone, feet photo, and the item indexes they picked. */
+  participants: ParticipantDoc[];
+  created_at: Date;
+}
+/** Parent document: the Google account,. */
 export interface UserDoc {
   google_sub: string;
   email: string;
@@ -42,11 +104,29 @@ export interface UserDoc {
   created_at: Date;
   last_login: Date;
 }
-export interface SessionDoc {
-  code: string;
-  host_sub: string;
-  host_token: string;
-  receipt: import("./receipt").Receipt;
-  participants: ParticipantDoc[];
-  created_at: Date;
+
+let usersIndexed: Promise<unknown> | undefined;
+/** Users collection (Google accounts only). */
+export async function usersCol() {
+  const col = (await getDb()).collection<UserDoc>("users");
+  usersIndexed ??= col.createIndex({ google_sub: 1 }, { unique: true }).catch((e) => { usersIndexed = undefined; throw e; });
+  await usersIndexed;
+  return col;
+}
+
+let indexed: Promise<unknown> | undefined;
+/** Receipts collection; ensures the indexes the share-code and host lookups depend on exist. */
+export async function receiptsCol() {
+  const col = (await getDb()).collection<ReceiptDoc>("receipts");
+  indexed ??= Promise.all([
+    col.createIndex({ code: 1 }, { unique: true }),
+    col.createIndex({ host_sub: 1, status: 1 }),
+  ]).catch((e) => { indexed = undefined; throw e; });
+  await indexed;
+  return col;
+}
+
+/** Find a receipt by share code. */
+export async function findReceipt(code: string): Promise<ReceiptDoc | null> {
+  return (await receiptsCol()).findOne({ code });
 }

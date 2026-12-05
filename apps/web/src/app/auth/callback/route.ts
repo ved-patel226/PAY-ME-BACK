@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { SESSION_COOKIE, SESSION_MAX_AGE, appOrigin, cookieOpts, encodeSession, redirectUri } from "@/lib/auth";
-import { getDb, type UserDoc } from "@/lib/db";
+import { usersCol } from "@/lib/db";
 
 export const runtime = "nodejs";
 
@@ -55,7 +55,7 @@ export async function GET(req: Request) {
 
     const name = claims.name ?? claims.email.split("@")[0];
     try {
-      await (await getDb()).collection<UserDoc>("users").updateOne(
+      await (await usersCol()).updateOne(
         { google_sub: claims.sub },
         { $set: { email: claims.email, name, picture: claims.picture, last_login: new Date() }, $setOnInsert: { created_at: new Date() } },
         { upsert: true },
@@ -65,7 +65,7 @@ export async function GET(req: Request) {
     }
 
     const res = NextResponse.redirect(`${origin}/scan`);
-    res.cookies.set(SESSION_COOKIE, encodeSession({ sub: claims.sub, email: claims.email, name }), cookieOpts(SESSION_MAX_AGE));
+    res.cookies.set(SESSION_COOKIE, encodeSession({ sub: claims.sub, email: claims.email, name, picture: claims.picture }), cookieOpts(SESSION_MAX_AGE));
     res.cookies.delete("pmb_oauth_state");
     return res;
   } catch (e) {

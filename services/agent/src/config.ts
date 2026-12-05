@@ -20,6 +20,21 @@ const Env = z.object({
   TICK_SECONDS: z.coerce.number().int().positive().default(60),
   /** Used to build the receipt link in messages. */
   PUBLIC_BASE_URL: z.string().default("http://localhost:3000"),
+
+  /** Payment agent: how often it nags everyone who hasn't paid on a started receipt. */
+  HEARTBEAT_SECONDS: z.coerce.number().positive().default(10),
+  /** Seconds after the host presses Start before unpaid, consenting participants are penalized. */
+  PENALTY_AFTER_SECONDS: z.coerce.number().positive().default(60),
+  /** "dry" logs what it would post (default, safe). "live" really posts to Instagram. */
+  PENALTY_MODE: z.enum(["dry", "live"]).default("dry"),
+  /** How long the model gets to think per heartbeat before the template is used. */
+  HEARTBEAT_LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(8_000),
+  IG_ID: z.string().default("17841464931440750"),
+  IG_TOKEN: z.string().optional(),
+  GRAPH_BASE: z.string().default("https://graph.facebook.com/v26.0"),
+  /** Optional: unsigned Cloudinary preset for hosting the photo. Without it the web app serves it at PUBLIC_BASE_URL. */
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_UPLOAD_PRESET: z.string().optional(),
 });
 
 const env = Env.parse(process.env);
@@ -34,4 +49,18 @@ export const config = {
   timeScale: env.TIME_SCALE,
   tickSeconds: env.TICK_SECONDS,
   publicBaseUrl: env.PUBLIC_BASE_URL.replace(/\/+$/, ""),
+  payAgent: {
+    heartbeatMs: env.HEARTBEAT_SECONDS * 1000,
+    penaltyAfterMs: env.PENALTY_AFTER_SECONDS * 1000,
+    llmTimeoutMs: env.HEARTBEAT_LLM_TIMEOUT_MS,
+  },
+  penalty: {
+    mode: env.PENALTY_MODE,
+    igId: env.IG_ID,
+    igToken: env.IG_TOKEN,
+    graphBase: env.GRAPH_BASE.replace(/\/+$/, ""),
+    cloudinary: env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_UPLOAD_PRESET
+      ? { cloud: env.CLOUDINARY_CLOUD_NAME, preset: env.CLOUDINARY_UPLOAD_PRESET }
+      : null,
+  },
 } as const;

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { UserBadge } from "@/components/UserBadge";
 import { PeopleClient } from "./PeopleClient";
 
 export const metadata: Metadata = { title: "Send the link · Pay Me Back" };
@@ -10,7 +11,7 @@ export default function People() {
       <header className="nav">
         <div className="container">
           <Link className="mark" href="/">Pay Me Back</Link>
-          <Link href="/scan">Rescan</Link>
+          <UserBadge><Link href="/scan">Rescan</Link></UserBadge>
         </div>
       </header>
       <main className="container scan">

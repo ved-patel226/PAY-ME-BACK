@@ -6,7 +6,8 @@
     "dev": "tsx watch --env-file-if-exists=../../apps/web/.env.local src/index.ts",
     "tick": "tsx --env-file-if-exists=../../apps/web/.env.local src/tick.ts",
     "seed": "tsx --env-file-if-exists=../../apps/web/.env.local src/seed.ts",
-    "reply": "tsx --env-file-if-exists=../../apps/web/.env.local src/reply.ts",
+    "pay": "tsx --env-file-if-exists=../../apps/web/.env.local src/payAgent.ts",
+    "reply":"tsx --env-file-if-exists=../../apps/web/.env.local src/reply.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

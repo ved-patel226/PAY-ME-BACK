@@ -1,8 +1,12 @@
 import { config } from "./config.ts";
+import { runPayAgents } from "./payAgent.ts";
 import { runTick } from "./tick.ts";
 
 console.log(
   `agent up: model=${config.lm.model} send=${config.sendMode} reminders@${config.reminderHours.join("/")}h x${config.timeScale}`,
+);
+console.log(
+  `pay agents: heartbeat ${config.payAgent.heartbeatMs / 1000}s, penalty after ${config.payAgent.penaltyAfterMs / 1000}s, instagram=${config.penalty.mode}`,
 );
 
 let running = false;
@@ -21,3 +25,17 @@ async function loop() {
 
 await loop();
 setInterval(loop, config.tickSeconds * 1000);
+
+// Payment agents step every second; each one decides itself whether a heartbeat or the deadline is due.
+let paying = false;
+setInterval(async () => {
+  if (paying) return;
+  paying = true;
+  try {
+    await runPayAgents();
+  } catch (e) {
+    console.error("pay agents failed:", (e as Error).message);
+  } finally {
+    paying = false;
+  }
+}, 1000);

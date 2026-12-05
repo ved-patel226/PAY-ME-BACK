@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { UserBadge } from "@/components/UserBadge";
 import { ScanClient } from "./ScanClient";
 
 export const metadata: Metadata = { title: "Scan a receipt · Pay Me Back" };
@@ -10,7 +11,7 @@ export default function Scan() {
       <header className="nav">
         <div className="container">
           <Link className="mark" href="/">Pay Me Back</Link>
-          <a href="/api/auth/logout">Sign out</a>
+          <UserBadge />
         </div>
       </header>
       <main className="container scan">
