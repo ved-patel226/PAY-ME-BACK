@@ -7,7 +7,7 @@
  * warned (the heartbeats). Do not skip or weaken them.
  */
 import { config } from "./config.ts";
-import type { ReceiptParticipant } from "./receipts.ts";
+import { payCollections, type ReceiptParticipant } from "./receipts.ts";
 
 export function buildCaption(igUsername: string): string {
   return `These are the feet of @${igUsername}. You didn't pay me, so this is the consequence of your actions.`;
@@ -105,4 +105,39 @@ export async function publishPenalty(code: string, p: ReceiptParticipant, deadli
   await waitUntilReady(container.id);
   const media = await graphPost(`${config.penalty.igId}/media_publish`, { creation_id: container.id });
   return { mediaId: media.id, url: await permalink(media.id) };
+}
+
+/**
+ * The reply agent's `post` tool: the person keeps refusing to pay in chat, so post their photo now instead of
+ * waiting for the deadline. Only the "not overdue yet" gate is skipped; consent, 18+, own photo, username,
+ * unpaid and not-already-posted all still apply. Honors PENALTY_MODE=dry. Returns what to tell the model.
+ */
+export async function postForRefusal(code: string, personId: string): Promise<string> {
+  const { receipts, agents } = await payCollections();
+  const r = await receipts.findOne({ code });
+  const p = r?.participants.find((x) => x.id === personId);
+  if (!r || !p) return "cannot post: no receipt found for this person";
+
+  const [ok, reason] = canPublish(p, new Date(Date.now() - 1));
+  if (!ok) return `cannot post: ${reason}`;
+  if (config.penalty.mode === "dry") return `dry run: would post @${p.ig_username}'s photo (PENALTY_MODE=dry)`;
+
+  const claim = await receipts.updateOne(
+    { code, participants: { $elemMatch: { id: personId, published_media_id: { $exists: false } } } },
+    { $set: { "participants.$.published_media_id": "pending" } },
+  );
+  if (!claim.modifiedCount) return "cannot post: already posted";
+  const setAgent = (penalty: string, extra: Record<string, unknown> = {}) =>
+    agents.updateOne({ code, "participants.id": personId }, { $set: { "participants.$.penalty": penalty, ...extra } });
+  await setAgent("publishing");
+  try {
+    const { mediaId, url } = await publishPenalty(code, p, new Date(Date.now() - 1));
+    await receipts.updateOne({ code, "participants.id": personId }, { $set: { "participants.$.published_media_id": mediaId } });
+    await setAgent("posted", { "participants.$.penalty_note": "Posted after repeated refusals in chat.", ...(url && { "participants.$.post_url": url }) });
+    return `posted to instagram${url ? `: ${url}` : ""}`;
+  } catch (e) {
+    await receipts.updateOne({ code, "participants.id": personId }, { $unset: { "participants.$.published_media_id": "" } });
+    await setAgent("failed", { "participants.$.penalty_note": (e as Error).message.slice(0, 300) });
+    return `post failed: ${(e as Error).message.slice(0, 200)}`;
+  }
 }

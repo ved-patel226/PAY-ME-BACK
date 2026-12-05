@@ -6,16 +6,28 @@ const Env = z.object({
   LMSTUDIO_MODEL: z.string().default("qwen/qwen3.5-9b"),
   LMSTUDIO_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
 
+  /** Set a key to use OpenRouter instead of LM Studio for every model call. */
+  OPENROUTER_API_KEY: z.string().optional(),
+  OPENROUTER_URL: z.string().url().default("https://openrouter.ai/api/v1"),
+  /** OpenRouter model slug, e.g. "anthropic/claude-haiku-5-5" or "qwen/qwen3-14b". */
+  OPENROUTER_MODEL: z.string().default("qwen/qwen3-14b"),
+
   MONGODB_URI: z.string().default("mongodb://localhost:27017"),
   MONGODB_DB: z.string().default("expedition"),
 
-  /** "console" logs messages only (default, safe). "sim" stores them for the simulator site (npm run sim). "whatsapp" really sends them via services/whatsapp. */
-  SEND_MODE: z.enum(["console", "whatsapp", "sim"]).default("console"),
+  /** "console" logs messages only (default, safe). "sim" stores them for the simulator site (npm run sim). "whatsapp" really sends them via services/whatsapp. "twilio" sends real SMS. */
+  SEND_MODE: z.enum(["console", "whatsapp", "twilio", "sim"]).default("console"),
+  /** Twilio SMS (SEND_MODE=twilio). TWILIO_FROM is your Twilio number in E.164, e.g. +15551234567. */
+  TWILIO_ACCOUNT_SID: z.string().optional(),
+  TWILIO_AUTH_TOKEN: z.string().optional(),
+  TWILIO_FROM: z.string().optional(),
   /** The WhatsApp service's local send endpoint (WHATSAPP_SEND_PORT there). */
   WHATSAPP_SEND_URL: z.string().url().default("http://127.0.0.1:3100/send"),
 
-  /** Optional separate model for texting when SEND_MODE=sim. Defaults to LMSTUDIO_MODEL. */
-  SIM_MODEL: z.string().default("qwen/qwen3.5-9b"),
+  /** Optional separate model for texting when SEND_MODE=sim. Defaults to the main model (LMSTUDIO_MODEL, or OPENROUTER_MODEL when a key is set). */
+  SIM_MODEL: z.string().optional(),
+  /** How hard the sim model reasons before replying: none | low | medium | high. "none" is ~100x cheaper but small models then pick tools unreliably (e.g. opt_out on "nah"); "low" is the middle ground. */
+  SIM_REASONING: z.preprocess((v) => (typeof v === "string" ? v.trim().toLowerCase() : v), z.enum(["none", "low", "medium", "high"]).default("none")),
 
   /** Hours after the debt is created at which reminder 1, 2, 3... go out. */
   REMINDER_HOURS: z.string().default("24,36,48"),
@@ -49,11 +61,18 @@ const env = Env.parse(process.env);
 
 const base = env.LMSTUDIO_URL.replace(/\/+$/, "");
 
+const openrouter = Boolean(env.OPENROUTER_API_KEY);
+const lm = openrouter
+  ? { url: env.OPENROUTER_URL.replace(/\/+$/, ""), model: env.OPENROUTER_MODEL, apiKey: env.OPENROUTER_API_KEY, openrouter }
+  : { url: base.endsWith("/v1") ? base : `${base}/v1`, model: env.LMSTUDIO_MODEL, apiKey: undefined, openrouter };
+
 export const config = {
-  lm: { url: base.endsWith("/v1") ? base : `${base}/v1`, model: env.LMSTUDIO_MODEL, timeoutMs: env.LMSTUDIO_TIMEOUT_MS },
+  lm: { ...lm, timeoutMs: env.LMSTUDIO_TIMEOUT_MS },
   mongo: { uri: env.MONGODB_URI, db: env.MONGODB_DB },
   sendMode: env.SEND_MODE,
-  simModel: env.SIM_MODEL ?? env.LMSTUDIO_MODEL,
+  twilio: { sid: env.TWILIO_ACCOUNT_SID, token: env.TWILIO_AUTH_TOKEN, from: env.TWILIO_FROM },
+  simModel: env.SIM_MODEL ?? lm.model,
+  simReasoning: env.SIM_REASONING,
   whatsappSendUrl: env.WHATSAPP_SEND_URL,
   reminderHours: env.REMINDER_HOURS.split(",").map((h) => Number(h.trim())).filter((h) => h > 0),
   timeScale: env.TIME_SCALE,

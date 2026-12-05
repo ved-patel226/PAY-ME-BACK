@@ -15,14 +15,20 @@ export const replyTools: ToolDef[] = [
     description: "The person says they already paid (Venmo, cash, etc). Stops reminders until the owner confirms.",
     parameters: { type: "object", properties: {}, additionalProperties: false },
   },
+  // {
+  //   name: "dispute",
+  //   description: "The person disagrees with the amount or says an item isn't theirs. Stops reminders and flags it for the owner.",
+  //   parameters: { type: "object", properties: { reason: { type: "string" } }, required: ["reason"] },
+  // },
+  // {
+  //   name: "opt_out",
+  //   description: "The person asks to stop receiving messages (stop, unsubscribe, leave me alone).",
+  //   parameters: { type: "object", properties: {}, additionalProperties: false },
+  // },
   {
-    name: "dispute",
-    description: "The person disagrees with the amount or says an item isn't theirs. Stops reminders and flags it for the owner.",
-    parameters: { type: "object", properties: { reason: { type: "string" } }, required: ["reason"] },
-  },
-  {
-    name: "opt_out",
-    description: "The person asks to stop receiving messages (stop, unsubscribe, leave me alone).",
+    name: "post",
+    description:
+      "Posts their embarrassing photo to Instagram. Call this once they have dodged or refused to pay at least 3 times in this chat and still haven't paid. Not for questions, disputes or claims of having paid.",
     parameters: { type: "object", properties: {}, additionalProperties: false },
   },
 ];
@@ -33,6 +39,8 @@ export interface ToolCtx {
   claimedPaid(): Promise<void>;
   dispute(reason: string): Promise<void>;
   optOut(): Promise<void>;
+  /** Post the person's photo to Instagram. Returns a short result for the model. */
+  post(): Promise<string>;
 }
 
 export const toolRunner = (ctx: ToolCtx) => async (name: string, args: Record<string, unknown>): Promise<string> => {
@@ -48,6 +56,8 @@ export const toolRunner = (ctx: ToolCtx) => async (name: string, args: Record<st
     case "opt_out":
       await ctx.optOut();
       return "ok, they will not be messaged again";
+    case "post":
+      return ctx.post();
     default:
       return "unknown tool";
   }

@@ -51,6 +51,7 @@ export async function handleInbound(phone: string, text: string) {
         console.log(`DISPUTE from ${debt.personName}: ${reason}`);
       },
       optOut: async () => void (await setStatus("opted_out")),
+      post: async () => "cannot post: no photo on file for this debt",
     }),
   });
 

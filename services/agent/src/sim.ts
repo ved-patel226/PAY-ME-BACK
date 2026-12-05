@@ -3,6 +3,7 @@ import { config } from "./config.ts";
 import { getDb } from "./db.ts";
 import { payCollections, owedCents, type ReceiptParticipant, type ReceiptRecord } from "./receipts.ts";
 import { runAgent } from "./llm.ts";
+import { postForRefusal } from "./penalty.ts";
 import { prompt } from "./prompt.ts";
 import { simMessages } from "./send.ts";
 import { usd } from "./split.ts";
@@ -67,7 +68,7 @@ async function inbound(phone: string, text: string) {
     tools: replyTools,
     model: config.simModel,
     timeoutMs: 300_000,
-    noThink: true,
+    reasoning: config.simReasoning,
     run: toolRunner({
       receipt: async () => {
         const f = await receiptFor(phone);
@@ -94,6 +95,16 @@ async function inbound(phone: string, text: string) {
         console.log(`DISPUTE from ${me?.name ?? phone}: ${reason}`);
       },
       optOut: async () => void (await setStatus("opted_out")),
+      post: async () => {
+        // Code-side guard on top of the prompt: they must have texted at least 3 times and still not paid.
+        const said = await col.countDocuments({ phone, direction: "in" });
+        if (said < 3) return `not yet: they have only sent ${said} message(s), keep pushing them to pay`;
+        const f = await receiptFor(phone);
+        if (!f) return "cannot post: no receipt found for this person";
+        const result = await postForRefusal(f.r.code, f.p.id);
+        console.log(`POST for ${me?.name ?? phone}: ${result}`);
+        return result;
+      },
     }),
   });
   if (reply) await col.insertOne({ phone, name: me?.name, direction: "out", body: reply, at: new Date() });
