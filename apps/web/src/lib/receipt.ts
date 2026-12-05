@@ -52,13 +52,20 @@ const schema = {
 
 
 
-async function viaLmStudio(b64: string, mediaType: ReceiptImageType, signal?: AbortSignal): Promise<Receipt> {
-  const res = await fetch(`${config.lmstudio.url}/chat/completions`, {
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(config.lmstudio.timeoutMs)]) : AbortSignal.timeout(config.lmstudio.timeoutMs),
+type ChatEndpoint = { name: string; url: string; model: string; timeoutMs: number; apiKey?: string; extra?: Record<string, unknown> };
+
+/** One vision call against any OpenAI-compatible /chat/completions endpoint (LM Studio, OpenRouter). */
+async function viaChatCompletions(ep: ChatEndpoint, b64: string, mediaType: ReceiptImageType, signal?: AbortSignal): Promise<Receipt> {
+  const timeout = AbortSignal.timeout(ep.timeoutMs);
+  const res = await fetch(`${ep.url}/chat/completions`, {
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(ep.apiKey ? { Authorization: `Bearer ${ep.apiKey}` } : {}),
+    },
     body: JSON.stringify({
-      model: config.lmstudio.model,
+      model: ep.model,
       temperature: 0,
       messages: [
         {
@@ -70,14 +77,17 @@ async function viaLmStudio(b64: string, mediaType: ReceiptImageType, signal?: Ab
         },
       ],
       response_format: { type: "json_schema", json_schema: { name: "receipt", strict: true, schema } },
+      ...ep.extra,
     }),
   });
-  if (!res.ok) throw new Error(`LM Studio ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw new Error(`${ep.name} ${res.status}: ${await res.text()}`);
   const data = await res.json();
   const m = data?.choices?.[0]?.message;
-  // Reasoning models in LM Studio can emit structured output into reasoning_content and leave content empty.
-  const content: string | undefined = m?.content?.trim() || m?.reasoning_content?.trim();
-  if (!content) throw new Error(`LM Studio returned no content: ${JSON.stringify(data).slice(0, 300)}`);
+  // Reasoning models can emit structured output into reasoning_content and leave content empty.
+  const raw: string | undefined = m?.content?.trim() || m?.reasoning_content?.trim();
+  if (!raw) throw new Error(`${ep.name} returned no content: ${JSON.stringify(data).slice(0, 300)}`);
+  // Some hosted models wrap JSON in a ```json fence despite response_format.
+  const content = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   return Receipt.parse(JSON.parse(content));
 }
 
@@ -86,5 +96,18 @@ export function extractReceipt(
   mediaType: ReceiptImageType,
   signal?: AbortSignal,
 ): Promise<Receipt> {
-  return viaLmStudio(b64, mediaType, signal)
+  if (config.receipt.provider === "openrouter") {
+    return viaChatCompletions(
+      {
+        name: "OpenRouter",
+        ...config.openrouter,
+        // only route to providers that honour response_format and accept images
+        extra: { provider: { require_parameters: true } },
+      },
+      b64,
+      mediaType,
+      signal,
+    );
+  }
+  return viaChatCompletions({ name: "LM Studio", ...config.lmstudio }, b64, mediaType, signal);
 }

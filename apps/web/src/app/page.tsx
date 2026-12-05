@@ -101,7 +101,7 @@ export default function Home() {
                 schedule until the money shows up.
               </p>
               <ul className="ticks">
-                <li>Reminders arrive on WhatsApp, written by AI</li>
+                <li>Reminders arrive as Instagram DMs, written by AI</li>
                 <li>
                   They reply &ldquo;sent it on Venmo&rdquo; and we back off
                 </li>

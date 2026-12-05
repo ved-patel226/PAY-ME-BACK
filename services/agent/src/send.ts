@@ -17,6 +17,9 @@ export async function sendMessage(to: string, label: string, body: string) {
     console.log(`\n[whatsapp -> ${label} ${to}]\n${body}\n`);
     return;
   }
+  if (config.sendMode === "instagram") {
+    throw new Error("SEND_MODE=instagram only reaches receipt participants (by Instagram handle), not phone numbers");
+  }
   const res = await fetch(config.whatsappSendUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

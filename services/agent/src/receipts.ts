@@ -8,7 +8,8 @@ import { splitCents } from "./split.ts";
 export interface ReceiptParticipant {
   id: string;
   name: string;
-  phone: string;
+  /** Legacy: only on participants who joined before onboarding dropped phone numbers. */
+  phone?: string;
   /** JPEG data URL the participant uploaded themselves. */
   image?: string;
   items: number[];

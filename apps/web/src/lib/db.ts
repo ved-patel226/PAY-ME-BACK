@@ -22,7 +22,10 @@ export interface UploadDoc {
 export interface ParticipantDoc {
   id: string;
   name: string;
-  phone: string;
+  /** Legacy: WhatsApp number from before onboarding switched to Instagram. */
+  phone?: string;
+  /** Secret given to the participant's browser at join time; proves it's them when withdrawing consent. */
+  withdraw_token?: string;
   /** Small JPEG data URL (client-resized), required feet photo. */
   image?: string;
   /** Indexes into the receipt's items. */
@@ -84,7 +87,7 @@ export interface ReceiptDoc {
   started_at?: Date;
   /** Everything read from the scanned receipt: merchant, items, totals. */
   receipt: import("./receipt").Receipt;
-  /** Each participant: name, phone, feet photo, and the item indexes they picked. */
+  /** Each participant: name, Instagram handle, feet photo, and the item indexes they picked. */
   participants: ParticipantDoc[];
   created_at: Date;
 }

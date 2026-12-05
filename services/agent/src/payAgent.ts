@@ -8,6 +8,7 @@ import {
   ensurePayIndexes, hostName, owedCents, payCollections,
   type AgentDoc, type AgentLogEntry, type AgentParticipant, type PenaltyState, type ReceiptParticipant, type ReceiptRecord,
 } from "./receipts.ts";
+import { instagramRecipient, sendInstagramMessage } from "./instagram.ts";
 import { sendMessage } from "./send.ts";
 import { usd } from "./split.ts";
 
@@ -57,7 +58,7 @@ function sync(r: ReceiptRecord, prev: AgentParticipant[]): AgentParticipant[] {
 }
 
 function template(p: AgentParticipant, host: string, merchant: string): string {
-  return `${p.name}, you owe ${host} ${usd(p.owed_cents)} for ${merchant}. Pay now. Or else`;
+  return `yo ${p.name.toLowerCase()} u owe ${host} ${usd(p.owed_cents)} for ${merchant}, pay up fr 😭`;
 }
 
 /** Ask the model to reason about the group and write each nudge. Falls back to templates per person. */
@@ -66,13 +67,7 @@ async function think(agent: AgentDoc, due: AgentParticipant[], secondsLeft: numb
   const host = agent.host_name ?? "the host";
   const fallback = new Map(due.map((p) => [p.id, template(p, host, merchant)]));
 
-  const system =
-    "You are a payment-reminder agent for a group bill split. Every few seconds you get the list of people who " +
-    "haven't paid yet. First think briefly about who to push and how (escalate tone with each reminder, but never " +
-    "insult or threaten anything except what is stated). Then write one WhatsApp message per person, under 200 characters, " +
-    "that states their exact amount and that it is owed to the host, by name. For people with consent=given, say their photo will be posted when the timer " +
-    "runs out and include the withdraw link. For everyone else, do not mention any photo. " +
-    'Reply with JSON only: {"thinking": "...", "messages": {"<id>": "<message>"}}';
+  const system = prompt("group_nudge", { host, merchant });
   const user = JSON.stringify({
     place: merchant,
     host,
@@ -112,7 +107,7 @@ async function think(agent: AgentDoc, due: AgentParticipant[], secondsLeft: numb
       // Guardrails: right amount, short, and the photo is only mentioned to people who agreed to it.
       if (typeof m !== "string" || !m.includes(usd(p.owed_cents)) || m.length > 320) continue;
       if (p.consent !== "given" && /photo|pic|feet|instagram|post/i.test(m)) continue;
-      messages.set(p.id, p.consent === "given" && !m.includes(withdrawUrl) ? `${m} ${withdrawUrl}` : m);
+      messages.set(p.id, p.consent === "given" && !m.includes(withdrawUrl) ? `${m} not ok w the pic? opt out: ${withdrawUrl}` : m);
     }
     const thinking = typeof json.thinking === "string" && json.thinking.trim() ? json.thinking.trim().slice(0, 600) : null;
     return { thinking: thinking ?? "(model gave no reasoning)", messages };
@@ -139,14 +134,20 @@ async function heartbeat(agent: AgentDoc, r: ReceiptRecord, now: Date) {
   await agents.updateOne({ code: agent.code }, { $set: { thinking, activity: "sending" } });
 
   const sent: string[] = [];
+  const channel = config.sendMode === "instagram" ? "Instagram" : "WhatsApp";
   for (const p of due) {
-    const phone = r.participants.find((x) => x.id === p.id)?.phone;
-    if (!phone) continue;
+    const rp = r.participants.find((x) => x.id === p.id);
     try {
-      await sendMessage(phone, p.name, messages.get(p.id)!);
+      if (config.sendMode === "instagram") {
+        if (!rp?.ig_username) continue;
+        await sendInstagramMessage(await instagramRecipient(rp.ig_username), messages.get(p.id)!);
+      } else {
+        if (!rp?.phone) continue;
+        await sendMessage(rp.phone, p.name, messages.get(p.id)!);
+      }
       sent.push(p.id);
     } catch (e) {
-      await agents.updateOne({ code: agent.code }, { $push: { log: { $each: [log("error", `WhatsApp to ${p.name} failed: ${(e as Error).message}`)], $slice: -50 } } });
+      await agents.updateOne({ code: agent.code }, { $push: { log: { $each: [log("error", `${channel} to ${p.name} failed: ${(e as Error).message}`)], $slice: -50 } } });
     }
   }
 

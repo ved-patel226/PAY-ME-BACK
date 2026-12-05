@@ -9,7 +9,7 @@ interface Joined {
   id: string;
   name: string;
   image?: string;
-  phone?: string;
+  ig_username?: string;
   items: number[];
   paid?: boolean;
   consent?: string;
@@ -258,7 +258,7 @@ export function PeopleClient() {
             <div>
               <strong>{p.name}</strong>{" "}
               <span className={styles.wait}>
-                {p.phone} · {p.items.length}{" "}
+                {p.ig_username && `@${p.ig_username} · `}{p.items.length}{" "}
                 {p.items.length === 1 ? "item" : "items"}
               </span>
             </div>

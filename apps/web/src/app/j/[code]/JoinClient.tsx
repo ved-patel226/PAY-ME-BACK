@@ -5,6 +5,9 @@ import type { Receipt } from "@/lib/receipt";
 import { resizeImage } from "@/lib/resize";
 import styles from "../../scan/people/People.module.css";
 
+/** The account that sends reminders. Instagram only lets it message people who DMed it first. */
+const IG_HANDLE = process.env.NEXT_PUBLIC_IG_HANDLE ?? "paymeback0";
+
 const usd = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
@@ -12,7 +15,6 @@ export function JoinClient({ code }: { code: string }) {
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
   const [image, setImage] = useState<string | null>(null);
   const [items, setItems] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
@@ -24,7 +26,9 @@ export function JoinClient({ code }: { code: string }) {
   /** Who joined from this browser, so they can withdraw consent later. */
   const [me, setMe] = useState<{
     id: string;
-    phone: string;
+    token?: string;
+    /** Only in entries saved before onboarding dropped phone numbers. */
+    phone?: string;
     withdrawn?: boolean;
   } | null>(null);
   const [withdrawError, setWithdrawError] = useState<string | null>(null);
@@ -49,7 +53,7 @@ export function JoinClient({ code }: { code: string }) {
       {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: me.phone }),
+        body: JSON.stringify({ token: me.token, phone: me.phone }),
       },
     );
     if (!r.ok) {
@@ -93,7 +97,6 @@ export function JoinClient({ code }: { code: string }) {
   const valid =
     name.trim() &&
     image &&
-    phone.replace(/\D/g, "").length >= 10 &&
     /^@?[A-Za-z0-9._]{1,30}$/.test(ig.trim()) &&
     adult &&
     consent;
@@ -110,7 +113,6 @@ export function JoinClient({ code }: { code: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          phone,
           items,
           image,
           igUsername: ig,
@@ -120,7 +122,7 @@ export function JoinClient({ code }: { code: string }) {
       });
       const d = await res.json().catch(() => null);
       if (!res.ok) throw new Error(d?.error ?? "Something went wrong.");
-      const joined = { id: d.id as string, phone };
+      const joined = { id: d.id as string, token: d.token as string };
       localStorage.setItem(meKey, JSON.stringify(joined));
       setMe(joined);
       setDone(true);
@@ -183,18 +185,6 @@ export function JoinClient({ code }: { code: string }) {
           )}
         </label>
         <label>
-          WhatsApp number
-          <input
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="(555) 123-4567"
-            required
-          />
-        </label>
-        <label>
           Instagram username
           <input
             value={ig}
@@ -204,6 +194,11 @@ export function JoinClient({ code }: { code: string }) {
             placeholder="@yourname"
             required
           />
+          <span className={styles.wait}>
+            Reminders come by Instagram DM. Send{" "}
+            <a href={`https://ig.me/m/${IG_HANDLE}`} target="_blank" rel="noreferrer">@{IG_HANDLE}</a>{" "}
+            a message first so they can reach you.
+          </span>
         </label>
 
         <div className={styles.ate}>

@@ -14,7 +14,8 @@ const Env = z.object({
   MONGODB_URI: z.string().default("mongodb://localhost:27017"),
   MONGODB_DB: z.string().default("expedition"),
 
-  SEND_MODE: z.enum(["console", "whatsapp", "sim"]).default("console"),
+  /** "instagram" DMs receipt participants by their ig_username (they must have DMed the account in the last 24h). */
+  SEND_MODE: z.enum(["console", "whatsapp", "instagram", "sim"]).default("console"),
   WHATSAPP_SEND_URL: z.string().url().default("http://127.0.0.1:3100/send"),
 
   SIM_MODEL: z.string().optional(),
@@ -32,6 +33,9 @@ const Env = z.object({
   IG_ID: z.string().default("17841464931440750"),
   IG_TOKEN: z.string().optional(),
   GRAPH_BASE: z.string().default("https://graph.facebook.com/v26.0"),
+  /** Instagram Messaging API (SEND_MODE=instagram). Sends from IG_ID unless a Facebook Page id is given; the token needs instagram_manage_messages. */
+  IG_MESSAGING_PAGE_ID: z.string().optional(),
+  IG_MESSAGING_TOKEN: z.string().optional(),
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_UPLOAD_PRESET: z.string().optional(),
 });
@@ -52,6 +56,7 @@ export const config = {
   simModel: env.SIM_MODEL ?? lm.model,
   simReasoning: env.SIM_REASONING,
   whatsappSendUrl: env.WHATSAPP_SEND_URL,
+  instagram: { pageId: env.IG_MESSAGING_PAGE_ID || env.IG_ID, token: env.IG_MESSAGING_TOKEN, graphBase: env.GRAPH_BASE.replace(/\/+$/, "") },
   reminderHours: env.REMINDER_HOURS.split(",").map((h) => Number(h.trim())).filter((h) => h > 0),
   timeScale: env.TIME_SCALE,
   tickSeconds: env.TICK_SECONDS,

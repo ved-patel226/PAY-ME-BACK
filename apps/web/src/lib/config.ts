@@ -5,8 +5,8 @@ import { z } from "zod";
  * (see .env.example); edit the defaults here to change them project-wide.
  */
 const Env = z.object({
-  /** "claude" uses the Anthropic API, "lmstudio" uses a local LM Studio server. */
-  RECEIPT_PROVIDER: z.enum(["claude", "lmstudio"]).default("claude"),
+  /** "openrouter" uses OpenRouter's hosted models, "lmstudio" a local LM Studio server. */
+  RECEIPT_PROVIDER: z.enum(["claude", "lmstudio", "openrouter"]).default("claude"),
 
   // Claude (reads ANTHROPIC_API_KEY itself via the SDK)
   ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
@@ -16,6 +16,16 @@ const Env = z.object({
   /** Model ids as shown by GET /v1/models: "qwen/qwen3.5-9b" or "google/gemma-4-e4b". */
   LMSTUDIO_MODEL: z.string().default("qwen/qwen3.5-9b"),
   LMSTUDIO_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
+
+  // OpenRouter (OpenAI-compatible). The model must accept images.
+  OPENROUTER_API_KEY: z.string().optional(),
+  OPENROUTER_URL: z.string().url().default("https://openrouter.ai/api/v1"),
+  OPENROUTER_MODEL: z.string().optional(),
+  OPENROUTER_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
+}).superRefine((e, ctx) => {
+  if (e.RECEIPT_PROVIDER !== "openrouter") return;
+  if (!e.OPENROUTER_API_KEY) ctx.addIssue({ code: "custom", path: ["OPENROUTER_API_KEY"], message: "required when RECEIPT_PROVIDER=openrouter" });
+  if (!e.OPENROUTER_MODEL) ctx.addIssue({ code: "custom", path: ["OPENROUTER_MODEL"], message: "required when RECEIPT_PROVIDER=openrouter (a vision model id)" });
 });
 
 const env = Env.parse(process.env);
@@ -35,4 +45,10 @@ export const config = {
   },
   claude: { model: env.ANTHROPIC_MODEL },
   lmstudio: { url: normalizeBase(env.LMSTUDIO_URL), model: env.LMSTUDIO_MODEL, timeoutMs: env.LMSTUDIO_TIMEOUT_MS },
+  openrouter: {
+    url: env.OPENROUTER_URL.replace(/\/+$/, ""),
+    model: env.OPENROUTER_MODEL ?? "",
+    apiKey: env.OPENROUTER_API_KEY ?? "",
+    timeoutMs: env.OPENROUTER_TIMEOUT_MS,
+  },
 } as const;
