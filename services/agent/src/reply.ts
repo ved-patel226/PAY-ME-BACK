@@ -1,32 +1,10 @@
 import { pathToFileURL } from "node:url";
 import { closeDb, collections, type DebtStatus } from "./db.ts";
-import { runAgent, type ToolDef } from "./llm.ts";
+import { runAgent } from "./llm.ts";
 import { loadBill } from "./remind.ts";
 import { send } from "./send.ts";
 import { splitBill, usd } from "./split.ts";
-
-const tools: ToolDef[] = [
-  {
-    name: "get_receipt",
-    description: "Get the original receipt details (place, date, their items, tax/tip share, link) to answer questions about what they owe.",
-    parameters: { type: "object", properties: {}, additionalProperties: false },
-  },
-  {
-    name: "mark_claimed_paid",
-    description: "The person says they already paid (Venmo, cash, etc). Stops reminders until the owner confirms.",
-    parameters: { type: "object", properties: {}, additionalProperties: false },
-  },
-  {
-    name: "dispute",
-    description: "The person disagrees with the amount or says an item isn't theirs. Stops reminders and flags it for the owner.",
-    parameters: { type: "object", properties: { reason: { type: "string" } }, required: ["reason"] },
-  },
-  {
-    name: "opt_out",
-    description: "The person asks to stop receiving messages (stop, unsubscribe, leave me alone).",
-    parameters: { type: "object", properties: {}, additionalProperties: false },
-  },
-];
+import { replyTools, toolRunner } from "./tools.ts";
 
 /**
  * Handle an inbound message from a debtor: let the model decide what it means via tools,
@@ -56,32 +34,24 @@ export async function handleInbound(phone: string, text: string) {
       "Read their message, call the right tool if one applies, then reply in one or two short, polite sentences. " +
       "Never invent amounts; use get_receipt for facts.",
     user: text,
-    tools,
-    run: async (name, args) => {
-      switch (name) {
-        case "get_receipt":
-          return JSON.stringify({
-            place: bill.merchant,
-            date: bill.date.toDateString(),
-            items: share?.items,
-            taxAndTipShare: usd(share?.taxTipCents ?? 0),
-            total: usd(debt.amountCents),
-            link: `${process.env.PUBLIC_BASE_URL ?? "http://localhost:3000"}/r/${bill._id}`,
-          });
-        case "mark_claimed_paid":
-          await setStatus("claimed_paid");
-          return "ok, reminders paused until the owner confirms";
-        case "dispute":
-          await setStatus("disputed");
-          console.log(`DISPUTE from ${debt.personName}: ${String(args.reason)}`);
-          return "ok, flagged for the owner";
-        case "opt_out":
-          await setStatus("opted_out");
-          return "ok, they will not be messaged again";
-        default:
-          return "unknown tool";
-      }
-    },
+    tools: replyTools,
+    run: toolRunner({
+      receipt: () =>
+        JSON.stringify({
+          place: bill.merchant,
+          date: bill.date.toDateString(),
+          items: share?.items,
+          taxAndTipShare: usd(share?.taxTipCents ?? 0),
+          total: usd(debt.amountCents),
+          link: `${process.env.PUBLIC_BASE_URL ?? "http://localhost:3000"}/r/${bill._id}`,
+        }),
+      claimedPaid: async () => void (await setStatus("claimed_paid")),
+      dispute: async (reason) => {
+        await setStatus("disputed");
+        console.log(`DISPUTE from ${debt.personName}: ${reason}`);
+      },
+      optOut: async () => void (await setStatus("opted_out")),
+    }),
   });
 
   if (reply) await send(debt, reply);

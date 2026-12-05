@@ -21,7 +21,7 @@ export interface ToolDef {
 const clean = (s: string) => s.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
 
 /** One chat completion against LM Studio's OpenAI-compatible server. */
-export async function chat(messages: Msg[], tools?: ToolDef[], timeoutMs = config.lm.timeoutMs, model = config.lm.model) {
+export async function chat(messages: Msg[], tools?: ToolDef[], timeoutMs = config.lm.timeoutMs, model = config.lm.model, opts: { maxTokens?: number; noThink?: boolean } = {}) {
   const res = await fetch(`${config.lm.url}/chat/completions`, {
     method: "POST",
     signal: AbortSignal.timeout(timeoutMs),
@@ -29,6 +29,8 @@ export async function chat(messages: Msg[], tools?: ToolDef[], timeoutMs = confi
     body: JSON.stringify({
       model,
       temperature: 0.7,
+      ...(opts.maxTokens && { max_tokens: opts.maxTokens }),
+      ...(opts.noThink && { reasoning_effort: "none" }),
       messages,
       ...(tools && {
         tools: tools.map((t) => ({ type: "function", function: t })),
@@ -52,16 +54,22 @@ export async function chat(messages: Msg[], tools?: ToolDef[], timeoutMs = confi
 export async function runAgent(opts: {
   system: string;
   user: string;
+  /** Earlier turns of the conversation, placed between the system prompt and `user`. */
+  history?: Msg[];
   tools: ToolDef[];
+  model?: string;
+  timeoutMs?: number;
+  noThink?: boolean;
   run: (name: string, args: Record<string, unknown>) => Promise<string>;
   maxSteps?: number;
 }): Promise<string> {
   const messages: Msg[] = [
     { role: "system", content: opts.system },
+    ...(opts.history ?? []),
     { role: "user", content: opts.user },
   ];
   for (let step = 0; step < (opts.maxSteps ?? 4); step++) {
-    const { text, toolCalls } = await chat(messages, opts.tools);
+    const { text, toolCalls } = await chat(messages, opts.tools, opts.timeoutMs, opts.model, { noThink: opts.noThink });
     if (toolCalls.length === 0) return text;
     messages.push({ role: "assistant", content: text || null, tool_calls: toolCalls });
     for (const call of toolCalls) {

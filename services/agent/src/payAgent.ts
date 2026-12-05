@@ -3,6 +3,7 @@ import { config } from "./config.ts";
 import { closeDb } from "./db.ts";
 import { chat } from "./llm.ts";
 import { canPublish, publishPenalty } from "./penalty.ts";
+import { prompt } from "./prompt.ts";
 import {
   ensurePayIndexes, hostName, owedCents, payCollections,
   type AgentDoc, type AgentLogEntry, type AgentParticipant, type PenaltyState, type ReceiptParticipant, type ReceiptRecord,
@@ -89,9 +90,7 @@ async function think(agent: AgentDoc, due: AgentParticipant[], secondsLeft: numb
         const { text } = await chat([
           {
             role: "system",
-            content:
-              `You write one short WhatsApp message (under 200 characters) nudging ${p.name} to pay ${host} exactly ${usd(p.owed_cents)} for ${merchant}. ` +
-              `This is reminder number ${p.reminders + 1}; get firmer each time.${photo} Sound like a gen z friend texting: casual, lowercase, light slang, at most one emoji, no hashtags. Say how much they owe and who to pay, and nothing else: no threats or made-up consequences. Output only the message.`,
+            content: prompt("nudge", { name: p.name, host, amount: usd(p.owed_cents), merchant, n: p.reminders + 1, photo }),
           },
           { role: "user", content: "Write the message." },
         ], undefined, config.payAgent.llmTimeoutMs, config.simModel);

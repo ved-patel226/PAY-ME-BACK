@@ -1,9 +1,12 @@
 import { createServer } from "node:http";
 import { config } from "./config.ts";
-import { payCollections, owedCents } from "./receipts.ts";
-import { chat } from "./llm.ts";
+import { getDb } from "./db.ts";
+import { payCollections, owedCents, type ReceiptParticipant, type ReceiptRecord } from "./receipts.ts";
+import { runAgent } from "./llm.ts";
+import { prompt } from "./prompt.ts";
 import { simMessages } from "./send.ts";
 import { usd } from "./split.ts";
+import { replyTools, toolRunner } from "./tools.ts";
 
 /**
  * Twilio/WhatsApp simulator. Run the agent with SEND_MODE=sim, then open http://localhost:3200:
@@ -14,7 +17,7 @@ const PORT = Number(process.env.SIM_PORT ?? 3200);
 async function people() {
   const { receipts } = await payCollections();
   const recent = await receipts.find({}).sort({ _id: -1 }).limit(20).toArray();
-  const seen = new Map<string, { phone: string; name: string; place: string | null; owed: number; paid: boolean }>();
+  const seen = new Map<string, { phone: string; name: string; place: string | null; owed: number; paid: boolean; status?: string }>();
   for (const r of recent) {
     const owed = owedCents(r);
     for (const p of r.participants) {
@@ -22,29 +25,77 @@ async function people() {
         seen.set(p.phone, { phone: p.phone, name: p.name, place: r.receipt.merchant, owed: owed.get(p.id) ?? 0, paid: Boolean(p.paid_at) });
     }
   }
-  return [...seen.values()];
+  const statuses = new Map((await (await simState()).find({}).toArray()).map((d) => [d.phone, d.status]));
+  return [...seen.values()].map((p) => ({ ...p, status: statuses.get(p.phone) }));
 }
 
-/** A participant texts the agent: store it, let the model answer with their facts. */
+/** Sim stand-in for DebtDoc.status, so the tools have somewhere to write. */
+type SimStatus = "claimed_paid" | "disputed" | "opted_out";
+const simState = async () => (await getDb()).collection<{ phone: string; status: SimStatus; reason?: string }>("sim_state");
+
+/** Same facts the real agent's get_receipt gives: their items, tax/tip share, total, link. */
+async function receiptFor(phone: string): Promise<{ r: ReceiptRecord; p: ReceiptParticipant; owed: number } | undefined> {
+  const { receipts } = await payCollections();
+  for (const r of await receipts.find({}).sort({ _id: -1 }).limit(20).toArray()) {
+    const p = r.participants.find((x) => x.phone === phone);
+    if (p) return { r, p, owed: owedCents(r).get(p.id) ?? 0 };
+  }
+}
+
+/** A participant texts the agent: store it, let the model answer (calling the same tools as reply.ts). */
 async function inbound(phone: string, text: string) {
   const col = await simMessages();
+  const state = await simState();
   await col.insertOne({ phone, direction: "in", body: text, at: new Date() });
   const me = (await people()).find((p) => p.phone === phone);
-  const history = (await col.find({ phone }).sort({ at: -1 }).limit(10).toArray()).reverse();
-  const system =
-    `You are texting ${me?.name ?? "a friend"} to get them to pay back a shared bill. ` +
-    (me ? `Facts: they owe exactly ${usd(me.owed)} for ${me.place ?? "the meal"}, and they ${me.paid ? "already paid" : "have NOT paid yet"}. ` : "") +
-    "Reply to what they JUST said, in one short casual text, like a gen z friend (lowercase, light slang, at most one emoji, no hashtags). " +
-    "If they ask how much, tell them the exact amount. If they dodge or refuse, tease them and push them to pay. Never repeat yourself.\n" +
-    'Example: they say "how much" -> "bro its $9.50, venmo me rn lol"\n' +
-    'Example: they say "nah" -> "nah?? ur not slick, pay up fr"';
+  // Same as reply.ts: nothing goes out to someone who opted out, and a plain "stop" never reaches the model.
+  if (me?.status === "opted_out") return;
+  const setStatus = (status: SimStatus, reason?: string) => state.updateOne({ phone }, { $set: { status, ...(reason && { reason }) } }, { upsert: true });
+  if (/^\s*(stop|unsubscribe|cancel|end|quit)\s*$/i.test(text)) {
+    await setStatus("opted_out");
+    return console.log(`${me?.name ?? phone} opted out`);
+  }
+
+  const history = (await col.find({ phone }).sort({ at: -1 }).limit(10).toArray()).reverse().slice(0, -1);
+  const facts = me ? `Facts: they owe exactly ${usd(me.owed)} for ${me.place ?? "the meal"}, and they ${me.paid ? "already paid" : "have NOT paid yet"}. ` : "";
   // A leading assistant turn breaks some chat templates (Qwen), so open with a dummy user turn.
   const turns = history.map((m) => ({ role: m.direction === "in" ? ("user" as const) : ("assistant" as const), content: m.body }));
-  const { text: reply } = await chat([
-    { role: "system", content: system },
-    ...(turns[0]?.role === "assistant" ? [{ role: "user" as const, content: "(chat opened)" }] : []),
-    ...turns,
-  ], undefined, 300_000, config.simModel);
+  const reply = await runAgent({
+    system: prompt("reply", { name: me?.name ?? "a friend", facts }),
+    history: [...(turns[0]?.role === "assistant" ? [{ role: "user" as const, content: "(chat opened)" }] : []), ...turns],
+    user: text,
+    tools: replyTools,
+    model: config.simModel,
+    timeoutMs: 300_000,
+    noThink: true,
+    run: toolRunner({
+      receipt: async () => {
+        const f = await receiptFor(phone);
+        if (!f) return "no receipt found for this person";
+        const cents = (d: number) => Math.round(d * 100);
+        const items = f.p.items.map((n) => {
+          const it = f.r.receipt.items[n];
+          const sharedWith = f.r.participants.filter((x) => x.items.includes(n)).length || 1;
+          return { name: it.name, cents: Math.round(cents(it.price) / sharedWith), sharedWith };
+        });
+        const itemsTotal = items.reduce((t, i) => t + i.cents, 0);
+        return JSON.stringify({
+          place: f.r.receipt.merchant,
+          date: f.r.started_at?.toDateString(),
+          items,
+          taxAndTipShare: usd(Math.max(0, f.owed - itemsTotal)),
+          total: usd(f.owed),
+          link: `${config.publicBaseUrl}/j/${f.r.code}`,
+        });
+      },
+      claimedPaid: async () => void (await setStatus("claimed_paid")),
+      dispute: async (reason) => {
+        await setStatus("disputed", reason);
+        console.log(`DISPUTE from ${me?.name ?? phone}: ${reason}`);
+      },
+      optOut: async () => void (await setStatus("opted_out")),
+    }),
+  });
   if (reply) await col.insertOne({ phone, name: me?.name, direction: "out", body: reply, at: new Date() });
 }
 
@@ -64,6 +115,7 @@ createServer(async (req, res) => {
     }
     if (url.pathname === "/api/clear" && req.method === "POST") {
       await (await simMessages()).deleteMany({});
+      await (await simState()).deleteMany({});
       return json(res, { ok: true });
     }
     if (url.pathname === "/api/send" && req.method === "POST") {
@@ -105,7 +157,7 @@ let cur=null,ppl=[];
 const $=id=>document.getElementById(id);
 async function people(){ppl=await (await fetch('/api/people')).json();if(!cur&&ppl[0])cur=ppl[0].phone;
  $('l').innerHTML='<button id=c>Clear all history</button>';$('c').onclick=async()=>{if(confirm('Delete every message for everyone?')){await fetch('/api/clear',{method:'POST'});msgs()}};ppl.forEach(p=>{const d=document.createElement('div');d.className=p.phone===cur?'on':'';
- d.innerHTML='<b></b><small></small>';d.firstChild.textContent=p.name;d.lastChild.textContent=p.phone+(p.paid?' · paid':'');
+ d.innerHTML='<b></b><small></small>';d.firstChild.textContent=p.name;d.lastChild.textContent=p.phone+(p.paid?' · paid':'')+(p.status?' · '+p.status:'');
  d.onclick=()=>{cur=p.phone;people();msgs()};$('l').append(d)})}
 async function msgs(){if(!cur)return;const r=await (await fetch('/api/messages?phone='+encodeURIComponent(cur))).json(),ms=r.messages;
  $('m').innerHTML='';ms.forEach(m=>{const d=document.createElement('div');d.className='b'+(m.direction==='in'?' me':'');d.textContent=m.body;$('m').append(d)});
