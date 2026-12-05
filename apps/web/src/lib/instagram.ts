@@ -27,6 +27,29 @@ export async function igContactsCol() {
   return col;
 }
 
+/** One Instagram DM, in or out. Inbound ones wait with handled=false until the agent service replies. */
+export interface IgMessageDoc {
+  mid: string;
+  igsid: string;
+  username: string;
+  direction: "in" | "out";
+  text: string;
+  at: Date;
+  handled?: boolean;
+}
+
+let inboxIndexed: Promise<unknown> | undefined;
+export async function igInboxCol() {
+  const col = (await getDb()).collection<IgMessageDoc>("ig_messages");
+  inboxIndexed ??= Promise.all([
+    col.createIndex({ mid: 1 }, { unique: true }),
+    col.createIndex({ handled: 1, at: 1 }),
+    col.createIndex({ igsid: 1, at: -1 }),
+  ]).catch((e) => { inboxIndexed = undefined; throw e; });
+  await inboxIndexed;
+  return col;
+}
+
 /** Meta signs every webhook POST with the app secret (X-Hub-Signature-256: sha256=<hex>). */
 export function verifySignature(rawBody: string, header: string | null): boolean {
   const secret = process.env.IG_APP_SECRET;

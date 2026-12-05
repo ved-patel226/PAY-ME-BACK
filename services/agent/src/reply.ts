@@ -1,15 +1,13 @@
 import { pathToFileURL } from "node:url";
 import { closeDb, collections, type DebtStatus } from "./db.ts";
 import { runAgent } from "./llm.ts";
+import { prompt } from "./prompt.ts";
 import { loadBill } from "./remind.ts";
 import { send } from "./send.ts";
 import { splitBill, usd } from "./split.ts";
 import { replyTools, toolRunner } from "./tools.ts";
 
-/**
- * Handle an inbound message from a debtor: let the model decide what it means via tools,
- * then send its short reply. Wire this to the WhatsApp service later; for now see the CLI below.
- */
+
 export async function handleInbound(phone: string, text: string) {
   const { debts, messages } = await collections();
   const debt = await debts.findOne({ phone, status: { $ne: "opted_out" } }, { sort: { createdAt: -1 } });
@@ -19,20 +17,14 @@ export async function handleInbound(phone: string, text: string) {
 
   await messages.insertOne({ debtId: debt._id, direction: "in", body: text, createdAt: new Date() });
 
-  // Opt-out must always work: don't leave it to the model.
-  if (/^\s*(stop|unsubscribe|cancel|end|quit)\s*$/i.test(text)) {
-    await debts.updateOne({ _id: debt._id }, { $set: { status: "opted_out" } });
-    return console.log(`${debt.personName} opted out`);
-  }
-
   const setStatus = (status: DebtStatus) => debts.updateOne({ _id: debt._id }, { $set: { status } });
   const share = splitBill(bill).find((s) => s.person === debt.personName);
 
   const reply = await runAgent({
-    system:
-      `You are texting ${debt.personName} on behalf of ${bill.ownerName}, who is owed ${usd(debt.amountCents)}. ` +
-      "Read their message, call the right tool if one applies, then reply in one or two short, polite sentences. " +
-      "Never invent amounts; use get_receipt for facts.",
+    system: prompt("reply", {
+      name: debt.personName,
+      facts: prompt("facts", { amount: usd(debt.amountCents), place: bill.merchant ?? "the meal", paid: "have NOT paid yet" }),
+    }),
     user: text,
     tools: replyTools,
     run: toolRunner({

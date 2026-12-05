@@ -1,4 +1,4 @@
-import { getInstagramUsername, igContactsCol, verifySignature } from "@/lib/instagram";
+import { getInstagramUsername, igContactsCol, igInboxCol, verifySignature } from "@/lib/instagram";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -63,6 +63,17 @@ export async function POST(req: Request) {
         { $set: { username, last_inbound_at: at, ...(ev.message.text && { last_text: ev.message.text.slice(0, 1000) }) } },
         { upsert: true },
       );
+      // Queue the text for the agent service (services/agent/src/igReply.ts), which answers it.
+      // Meta retries deliveries, so the unique mid keeps each DM queued once.
+      if (ev.message.text) {
+        await (await igInboxCol())
+          .updateOne(
+            { mid: ev.message.mid ?? `${igsid}:${at.getTime()}` },
+            { $setOnInsert: { igsid, username, direction: "in", text: ev.message.text.slice(0, 1000), at, handled: false } },
+            { upsert: true },
+          )
+          .catch((e) => console.error(`instagram webhook: queue failed: ${(e as Error).message}`));
+      }
       console.log(`instagram DM from @${username}`);
     }
   }

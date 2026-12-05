@@ -31,9 +31,9 @@
   --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-outlier: "JetBrains Mono", ui-monospace, monospace;
 
-  --radius-sm: 10px; --radius-card: 24px; --radius-lg: 32px; --radius-pill: 999px;
+  --radius-sm: 2px; --radius-card: 4px; --radius-lg: 4px; --radius-pill: 4px;
   --rule-hair: 1px; --rule-bar: 1px; --rule-box: 1px;
-  --shadow-card: 0 1px 2px rgb(12 15 13 / 0.04), 0 8px 24px -8px rgb(12 15 13 / 0.08);
-  --shadow-float: 0 2px 4px rgb(12 15 13 / 0.04), 0 24px 60px -16px rgb(12 15 13 / 0.22);
+  --shadow-card: none;
+  --shadow-float: none;
   --tracking-display: -0.035em; --display-weight: 700;
 }

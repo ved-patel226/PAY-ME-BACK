@@ -2,7 +2,7 @@ import { config } from "./config.ts";
 import { collections, type BillDoc, type DebtDoc } from "./db.ts";
 import { chat } from "./llm.ts";
 import { splitBill, usd } from "./split.ts";
-import { toneFor } from "./tone.ts";
+import { prompt } from "./prompt.ts";
 
 /** Plain-text fallback so a flaky local model never blocks a reminder. */
 function template(debt: DebtDoc, bill: BillDoc, stage: number): string {
@@ -24,10 +24,7 @@ export async function writeReminder(debt: DebtDoc, bill: BillDoc, stage: number)
   const amt = usd(debt.amountCents);
   const receiptUrl = `${config.publicBaseUrl}/r/${bill._id}`;
 
-  const system =
-    "You write short WhatsApp payment reminders on behalf of someone who is owed money by a friend. " +
-    "Keep it under 280 characters. No emojis, no hashtags, no quotation marks around the message. " +
-    "Never threaten, insult, or mention anything beyond the debt. Output only the message text.";
+  const system = prompt("reminder");
   const user = [
     `Friend to message: ${debt.personName}`,
     `Owed to: ${bill.ownerName}`,
@@ -35,7 +32,7 @@ export async function writeReminder(debt: DebtDoc, bill: BillDoc, stage: number)
     `Place and date: ${bill.merchant ?? "dinner"}, ${bill.date.toDateString()}`,
     lines ? `Their items: ${lines}` : "",
     `Receipt link (include it): ${receiptUrl}`,
-    `Tone: ${toneFor(stage)}`,
+    `Tone: ${prompt(`reminder_tone_${Math.min(stage, 2)}`)}`,
   ]
     .filter(Boolean)
     .join("\n");

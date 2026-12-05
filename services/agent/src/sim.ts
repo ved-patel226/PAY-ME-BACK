@@ -1,13 +1,9 @@
 import { createServer } from "node:http";
 import { config } from "./config.ts";
 import { getDb } from "./db.ts";
-import { payCollections, owedCents, type ReceiptParticipant, type ReceiptRecord } from "./receipts.ts";
-import { runAgent } from "./llm.ts";
-import { postForRefusal } from "./penalty.ts";
-import { prompt } from "./prompt.ts";
+import { decideReply, findParticipant, HISTORY_LIMIT, type ChatStatus } from "./converse.ts";
+import { payCollections, owedCents } from "./receipts.ts";
 import { simMessages } from "./send.ts";
-import { usd } from "./split.ts";
-import { replyTools, toolRunner } from "./tools.ts";
 
 /**
  * Twilio/WhatsApp simulator. Run the agent with SEND_MODE=sim, then open http://localhost:3200:
@@ -30,84 +26,23 @@ async function people() {
   return [...seen.values()].map((p) => ({ ...p, status: statuses.get(p.phone) }));
 }
 
-/** Sim stand-in for DebtDoc.status, so the tools have somewhere to write. */
-type SimStatus = "claimed_paid" | "disputed" | "opted_out";
-const simState = async () => (await getDb()).collection<{ phone: string; status: SimStatus; reason?: string }>("sim_state");
+const simState = async () => (await getDb()).collection<{ phone: string; status: ChatStatus; reason?: string }>("sim_state");
 
-/** Same facts the real agent's get_receipt gives: their items, tax/tip share, total, link. */
-async function receiptFor(phone: string): Promise<{ r: ReceiptRecord; p: ReceiptParticipant; owed: number } | undefined> {
-  const { receipts } = await payCollections();
-  for (const r of await receipts.find({}).sort({ _id: -1 }).limit(20).toArray()) {
-    const p = r.participants.find((x) => x.phone === phone);
-    if (p) return { r, p, owed: owedCents(r).get(p.id) ?? 0 };
-  }
-}
-
-/** A participant texts the agent: store it, let the model answer (calling the same tools as reply.ts). */
+/** A participant texts the agent: store it and answer with the shared reply brain (converse.ts). */
 async function inbound(phone: string, text: string) {
   const col = await simMessages();
   const state = await simState();
   await col.insertOne({ phone, direction: "in", body: text, at: new Date() });
-  const me = (await people()).find((p) => p.phone === phone);
-  // Same as reply.ts: nothing goes out to someone who opted out, and a plain "stop" never reaches the model.
-  if (me?.status === "opted_out") return;
-  const setStatus = (status: SimStatus, reason?: string) => state.updateOne({ phone }, { $set: { status, ...(reason && { reason }) } }, { upsert: true });
-  if (/^\s*(stop|unsubscribe|cancel|end|quit)\s*$/i.test(text)) {
-    await setStatus("opted_out");
-    return console.log(`${me?.name ?? phone} opted out`);
-  }
-
-  const history = (await col.find({ phone }).sort({ at: -1 }).limit(10).toArray()).reverse().slice(0, -1);
-  const facts = me ? `Facts: they owe exactly ${usd(me.owed)} for ${me.place ?? "the meal"}, and they ${me.paid ? "already paid" : "have NOT paid yet"}. ` : "";
-  // A leading assistant turn breaks some chat templates (Qwen), so open with a dummy user turn.
-  const turns = history.map((m) => ({ role: m.direction === "in" ? ("user" as const) : ("assistant" as const), content: m.body }));
-  const reply = await runAgent({
-    system: prompt("reply", { name: me?.name ?? "a friend", facts }),
-    history: [...(turns[0]?.role === "assistant" ? [{ role: "user" as const, content: "(chat opened)" }] : []), ...turns],
-    user: text,
-    tools: replyTools,
-    model: config.simModel,
-    timeoutMs: 300_000,
-    reasoning: config.simReasoning,
-    run: toolRunner({
-      receipt: async () => {
-        const f = await receiptFor(phone);
-        if (!f) return "no receipt found for this person";
-        const cents = (d: number) => Math.round(d * 100);
-        const items = f.p.items.map((n) => {
-          const it = f.r.receipt.items[n];
-          const sharedWith = f.r.participants.filter((x) => x.items.includes(n)).length || 1;
-          return { name: it.name, cents: Math.round(cents(it.price) / sharedWith), sharedWith };
-        });
-        const itemsTotal = items.reduce((t, i) => t + i.cents, 0);
-        return JSON.stringify({
-          place: f.r.receipt.merchant,
-          date: f.r.started_at?.toDateString(),
-          items,
-          taxAndTipShare: usd(Math.max(0, f.owed - itemsTotal)),
-          total: usd(f.owed),
-          link: `${config.publicBaseUrl}/j/${f.r.code}`,
-        });
-      },
-      claimedPaid: async () => void (await setStatus("claimed_paid")),
-      dispute: async (reason) => {
-        await setStatus("disputed", reason);
-        console.log(`DISPUTE from ${me?.name ?? phone}: ${reason}`);
-      },
-      optOut: async () => void (await setStatus("opted_out")),
-      post: async () => {
-        // Code-side guard on top of the prompt: they must have texted at least 3 times and still not paid.
-        const said = await col.countDocuments({ phone, direction: "in" });
-        if (said < 3) return `not yet: they have only sent ${said} message(s), keep pushing them to pay`;
-        const f = await receiptFor(phone);
-        if (!f) return "cannot post: no receipt found for this person";
-        const result = await postForRefusal(f.r.code, f.p.id);
-        console.log(`POST for ${me?.name ?? phone}: ${result}`);
-        return result;
-      },
-    }),
+  const found = await findParticipant((p) => p.phone === phone);
+  const reply = await decideReply(text, {
+    found,
+    label: found?.p.name ?? phone,
+    status: (await state.findOne({ phone }))?.status,
+    setStatus: async (status, reason) => void (await state.updateOne({ phone }, { $set: { status, ...(reason && { reason }) } }, { upsert: true })),
+    history: (await col.find({ phone }).sort({ at: -1 }).limit(HISTORY_LIMIT).toArray()).reverse().slice(0, -1),
+    inboundCount: () => col.countDocuments({ phone, direction: "in" }),
   });
-  if (reply) await col.insertOne({ phone, name: me?.name, direction: "out", body: reply, at: new Date() });
+  if (reply) await col.insertOne({ phone, name: found?.p.name, direction: "out", body: reply, at: new Date() });
 }
 
 const pending = new Set<string>();

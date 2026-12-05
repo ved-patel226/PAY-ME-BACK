@@ -1,32 +1,28 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   motion,
   useReducedMotion,
-  useScroll,
-  useTransform,
 } from "motion/react";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 export function Reveal({
   children,
-  delay = 0,
   className,
 }: {
   children: ReactNode;
-  delay?: number;
   className?: string;
 }) {
   const reduce = useReducedMotion();
   return (
     <motion.div
       className={className}
-      initial={reduce ? false : { opacity: 0, y: 32 }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={reduce ? false : { opacity: 0 }}
+      whileInView={{ opacity: 1 }}
       viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.8, ease: EASE, delay }}
+      transition={{ duration: 0.4, ease: EASE }}
     >
       {children}
     </motion.div>
@@ -66,7 +62,7 @@ export function NagThread() {
     <div className="dm" aria-label="Example reminder messages in Instagram DMs">
       <div className="dm__bar" aria-hidden="true">
         <svg className="dm__icon" viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        <span className="dm__avatar"><img src="/logo-pfp.png" alt="" width={34} height={34} /></span>
+        <span className="dm__avatar"><img src="/logo.png" alt="" width={34} height={34} /></span>
         <div className="dm__who">
           <strong>paymeback0</strong>
           <span>Active now</span>
@@ -83,14 +79,14 @@ export function NagThread() {
               key={i}
               role="listitem"
               className={`dm__msg ${mine ? "dm__msg--me" : "dm__msg--them"}`}
-              initial={reduce ? false : { opacity: 0, y: 24, scale: 0.92 }}
-              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              initial={reduce ? false : { opacity: 0 }}
+              whileInView={{ opacity: 1 }}
               viewport={{ once: true, margin: "-60px" }}
-              transition={{ type: "spring", stiffness: 260, damping: 22, delay: i * 0.35 }}
+              transition={{ duration: 0.3 }}
             >
               {m.day && <span className="dm__day">{m.day}</span>}
               <div className="dm__row">
-                {!mine && <span className={`dm__mini${lastOfGroup ? "" : " dm__mini--hide"}`} aria-hidden="true"><img src="/logo-pfp.png" alt="" width={24} height={24} /></span>}
+                {!mine && <span className={`dm__mini${lastOfGroup ? "" : " dm__mini--hide"}`} aria-hidden="true"><img src="/logo.png" alt="" width={24} height={24} /></span>}
                 <p>{m.text}</p>
               </div>
             </motion.div>
@@ -108,23 +104,11 @@ export function NagThread() {
 }
 
 export function InstaCard() {
-  const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start end", "end start"],
-  });
-  const y = useTransform(scrollYProgress, [0, 1], [80, -80]);
-  const rotate = useTransform(scrollYProgress, [0, 1], [8, -4]);
   return (
-    <div ref={ref} className="insta-wrap">
-      <motion.figure
-        className="insta"
-        style={reduce ? undefined : { y, rotate }}
-        aria-label="A mock Instagram post shaming Alex"
-      >
+    <div className="insta-wrap">
+      <figure className="insta" aria-label="A mock Instagram post shaming Alex">
         <div className="insta__head">
-          <span className="insta__avatar"><img src="/logo-pfp.png" alt="" width={32} height={32} /></span>
+          <span className="insta__avatar"><img src="/logo.png" alt="" width={32} height={32} /></span>
           <strong>paymeback0</strong>
         </div>
         <div className="insta__photo">
@@ -137,7 +121,7 @@ export function InstaCard() {
           <strong>paymeback0</strong> just a reminder that{" "}
           <span className="insta__mention">@Sam</span> is broke. #paymeback #accountability
         </figcaption>
-      </motion.figure>
+      </figure>
     </div>
   );
 }

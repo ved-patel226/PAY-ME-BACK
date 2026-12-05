@@ -1,4 +1,5 @@
 import { Hero } from "@/components/landing/Hero";
+import { HowReceipt } from "@/components/landing/HowReceipt";
 import { InstaCard, NagThread, Reveal } from "@/components/landing/Motion";
 
 export default function Home() {
@@ -9,7 +10,7 @@ export default function Home() {
           <a className="mark" href="#top">
             <img
               className="mark__icon"
-              src="/logo-pfp.png"
+              src="/logo.png"
               alt=""
               width={28}
               height={28}
@@ -30,61 +31,9 @@ export default function Home() {
       <main id="top">
         <Hero />
 
-        <section className="section" id="how" aria-labelledby="how-h">
+        <section className="section section--how" id="how" aria-labelledby="how-h">
           <div className="container">
-            <Reveal className="section__head">
-              <p className="eyebrow">How it works</p>
-              <h2 id="how-h">Three steps. Then you&rsquo;re&nbsp;done.</h2>
-            </Reveal>
-            <div className="cards">
-              <Reveal className="card" delay={0}>
-                <div className="card__art card__art--scan" aria-hidden="true">
-                  <div className="mini-receipt">
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                </div>
-                <span className="card__num">01</span>
-                <h3>Snap the receipt</h3>
-                <p>
-                  Take a photo at the table. AI reads every line, tax and tip.
-                </p>
-              </Reveal>
-              <Reveal className="card" delay={0.1}>
-                <div className="card__art card__art--tag" aria-hidden="true">
-                  <span className="tag" style={{ background: "#0f9f5c" }}>
-                    Sam · Cacio e pepe
-                  </span>
-                  <span className="tag" style={{ background: "#ff5a36" }}>
-                    Alex · Negroni x2
-                  </span>
-                  <span className="tag" style={{ background: "#1f8bff" }}>
-                    Jo · Margherita
-                  </span>
-                </div>
-                <span className="card__num">02</span>
-                <h3>Tag who ate what</h3>
-                <p>
-                  Shared plates, tax and tip get split evenly. No spreadsheet.
-                </p>
-              </Reveal>
-              <Reveal className="card" delay={0.2}>
-                <div className="card__art card__art--walk" aria-hidden="true">
-                  <span className="zzz">z</span>
-                  <span className="zzz">z</span>
-                  <span className="zzz">z</span>
-                </div>
-                <span className="card__num">03</span>
-                <h3>Walk away</h3>
-                <p>
-                  We message everyone until they pay. You never send an awkward
-                  text.
-                </p>
-              </Reveal>
-            </div>
+            <HowReceipt />
           </div>
         </section>
 
@@ -154,7 +103,7 @@ export default function Home() {
             <a className="mark" href="#top">
               <img
                 className="mark__icon"
-                src="/logo-pfp.png"
+                src="/logo.png"
                 alt=""
                 width={28}
                 height={28}

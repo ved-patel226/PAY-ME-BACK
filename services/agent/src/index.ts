@@ -1,9 +1,10 @@
 import { config } from "./config.ts";
+import { runInstagramReplies } from "./igReply.ts";
 import { runPayAgents } from "./payAgent.ts";
 import { runTick } from "./tick.ts";
 
 console.log(
-  `agent up: model=${config.sendMode === "sim" ? config.simModel : config.lm.model}${config.lm.openrouter ? " (openrouter)" : ""} send=${config.sendMode} reminders@${config.reminderHours.join("/")}h x${config.timeScale}`,
+  `agent up: model=${config.simModel}${config.lm.openrouter ? " (openrouter)" : ""} send=${config.sendMode} reminders@${config.reminderHours.join("/")}h x${config.timeScale}`,
 );
 console.log(
   `pay agents: heartbeat ${config.payAgent.heartbeatMs / 1000}s x${config.payAgent.intervals} after first, penalty after ${config.payAgent.penaltyAfterMs / 1000}s, instagram=${config.penalty.mode}`,
@@ -39,3 +40,19 @@ setInterval(async () => {
     paying = false;
   }
 }, 1000);
+
+// Instagram DMs: answer whatever the webhook queued.
+if (config.sendMode === "instagram") {
+  let replying = false;
+  setInterval(async () => {
+    if (replying) return;
+    replying = true;
+    try {
+      await runInstagramReplies();
+    } catch (e) {
+      console.error("instagram replies failed:", (e as Error).message);
+    } finally {
+      replying = false;
+    }
+  }, 1000);
+}

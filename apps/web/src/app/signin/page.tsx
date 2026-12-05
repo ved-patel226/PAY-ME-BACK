@@ -19,7 +19,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
     <>
       <header className="nav nav--float">
         <div className="container">
-          <Link className="mark" href="/"><img className="mark__icon" src="/logo-pfp.png" alt="" width={28} height={28} />Pay Me Back</Link>
+          <Link className="mark" href="/"><img className="mark__icon" src="/logo.png" alt="" width={28} height={28} />Pay Me Back</Link>
           <Link href="/">Back to home</Link>
         </div>
       </header>

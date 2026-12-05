@@ -11,7 +11,7 @@ export default function Scan() {
       <header className="nav nav--float">
         <div className="container">
           <Link className="mark" href="/">
-            <img className="mark__icon" src="/logo-pfp.png" alt="" width={28} height={28} />
+            <img className="mark__icon" src="/logo.png" alt="" width={28} height={28} />
             Pay Me Back
           </Link>
           <UserBadge />

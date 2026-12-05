@@ -8,6 +8,7 @@ import {
   ensurePayIndexes, hostName, owedCents, payCollections,
   type AgentDoc, type AgentLogEntry, type AgentParticipant, type PenaltyState, type ReceiptParticipant, type ReceiptRecord,
 } from "./receipts.ts";
+import { recordOutgoing } from "./igReply.ts";
 import { instagramRecipient, sendInstagramMessage } from "./instagram.ts";
 import { sendMessage } from "./send.ts";
 import { usd } from "./split.ts";
@@ -61,59 +62,30 @@ function template(p: AgentParticipant, host: string, merchant: string): string {
   return `yo ${p.name.toLowerCase()} u owe ${host} ${usd(p.owed_cents)} for ${merchant}, pay up fr 😭`;
 }
 
-/** Ask the model to reason about the group and write each nudge. Falls back to templates per person. */
-async function think(agent: AgentDoc, due: AgentParticipant[], secondsLeft: number, withdrawUrl: string) {
+/** Write each nudge with the model, one per person. Falls back to a template per person. Same in every environment. */
+async function think(agent: AgentDoc, due: AgentParticipant[], secondsLeft: number) {
   const merchant = agent.merchant ?? "the meal";
   const host = agent.host_name ?? "the host";
-  const fallback = new Map(due.map((p) => [p.id, template(p, host, merchant)]));
+  const messages = new Map(due.map((p) => [p.id, template(p, host, merchant)]));
 
-  const system = prompt("group_nudge", { host, merchant });
-  const user = JSON.stringify({
-    place: merchant,
-    host,
-    seconds_left: secondsLeft,
-    heartbeat: agent.heartbeats + 1,
-    withdraw_link: withdrawUrl,
-    unpaid: due.map((p) => ({ id: p.id, name: p.name, amount: usd(p.owed_cents), reminders_so_far: p.reminders, consent: p.consent })),
-  });
-
-  // Small texting model (sim mode): it can't be trusted with JSON, so write one plain message per person.
-  if (config.sendMode === "sim") {
-    await Promise.all(due.map(async (p) => {
-      try {
-        const photo = p.consent === "given" ? ` Say their photo will be posted when the timer runs out (${secondsLeft}s left).` : " Do not mention any photo.";
-        const { text } = await chat([
-          {
-            role: "system",
-            content: prompt("nudge", { name: p.name, host, amount: usd(p.owed_cents), merchant, n: p.reminders + 1, photo }),
-          },
-          { role: "user", content: "Write the message." },
-        ], undefined, config.payAgent.llmTimeoutMs, config.simModel);
-        const m = text.replace(/^["']|["']$/g, "").trim();
-        if (!m.includes(usd(p.owed_cents)) || m.length > 320) return;
-        if (p.consent !== "given" && /photo|pic|feet|instagram|post/i.test(m)) return;
-        fallback.set(p.id, m);
-      } catch { /* keep the template */ }
-    }));
-    return { thinking: `Wrote each nudge with ${config.simModel}.`, messages: fallback };
-  }
-
-  try {
-    const { text } = await chat([{ role: "system", content: system }, { role: "user", content: user }], undefined, config.payAgent.llmTimeoutMs);
-    const json = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { thinking?: unknown; messages?: Record<string, unknown> };
-    const messages = new Map(fallback);
-    for (const p of due) {
-      const m = json.messages?.[p.id];
+  await Promise.all(due.map(async (p) => {
+    try {
+      const photo = prompt(p.consent === "given" ? "photo_given" : "photo_none", { seconds: secondsLeft });
+      const { text } = await chat([
+        {
+          role: "system",
+          content: prompt("nudge", { name: p.name, host, amount: usd(p.owed_cents), merchant, n: p.reminders + 1, photo }),
+        },
+        { role: "user", content: prompt("nudge_request") },
+      ], undefined, config.payAgent.llmTimeoutMs, config.simModel);
+      const m = text.replace(/^["']|["']$/g, "").trim();
       // Guardrails: right amount, short, and the photo is only mentioned to people who agreed to it.
-      if (typeof m !== "string" || !m.includes(usd(p.owed_cents)) || m.length > 320) continue;
-      if (p.consent !== "given" && /photo|pic|feet|instagram|post/i.test(m)) continue;
-      messages.set(p.id, p.consent === "given" && !m.includes(withdrawUrl) ? `${m} not ok w the pic? opt out: ${withdrawUrl}` : m);
-    }
-    const thinking = typeof json.thinking === "string" && json.thinking.trim() ? json.thinking.trim().slice(0, 600) : null;
-    return { thinking: thinking ?? "(model gave no reasoning)", messages };
-  } catch (e) {
-    return { thinking: `Model unavailable (${(e as Error).message.slice(0, 80)}); using standard reminders.`, messages: fallback };
-  }
+      if (!m.includes(usd(p.owed_cents)) || m.length > 320) return;
+      if (p.consent !== "given" && /photo|pic|feet|instagram|post/i.test(m)) return;
+      messages.set(p.id, m);
+    } catch { /* keep the template */ }
+  }));
+  return { thinking: `Wrote each nudge with ${config.simModel}.`, messages };
 }
 
 async function heartbeat(agent: AgentDoc, r: ReceiptRecord, now: Date) {
@@ -129,8 +101,7 @@ async function heartbeat(agent: AgentDoc, r: ReceiptRecord, now: Date) {
   if (!claimed) return;
 
   const secondsLeft = Math.max(0, Math.ceil((agent.deadline_at.getTime() - now.getTime()) / 1000));
-  const withdrawUrl = `${config.publicBaseUrl}/j/${agent.code}`;
-  const { thinking, messages } = await think(agent, due, secondsLeft, withdrawUrl);
+  const { thinking, messages } = await think(agent, due, secondsLeft);
   await agents.updateOne({ code: agent.code }, { $set: { thinking, activity: "sending" } });
 
   const sent: string[] = [];
@@ -140,7 +111,9 @@ async function heartbeat(agent: AgentDoc, r: ReceiptRecord, now: Date) {
     try {
       if (config.sendMode === "instagram") {
         if (!rp?.ig_username) continue;
-        await sendInstagramMessage(await instagramRecipient(rp.ig_username), messages.get(p.id)!);
+        const igsid = await instagramRecipient(rp.ig_username);
+        await sendInstagramMessage(igsid, messages.get(p.id)!);
+        await recordOutgoing(igsid, rp.ig_username.trim().replace(/^@/, "").toLowerCase(), messages.get(p.id)!).catch(() => {});
       } else {
         if (!rp?.phone) continue;
         await sendMessage(rp.phone, p.name, messages.get(p.id)!);
