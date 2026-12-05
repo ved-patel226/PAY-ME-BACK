@@ -17,6 +17,11 @@ export const Receipt = z.object({
   total: z.number().nullable(),
 });
 export type Receipt = z.infer<typeof Receipt>;
+export type ReceiptImageType = "image/jpeg" | "image/png" | "image/webp";
+
+export function isReceiptImageType(mediaType: string): mediaType is ReceiptImageType {
+  return mediaType === "image/jpeg" || mediaType === "image/png" || mediaType === "image/webp";
+}
 
 const num = { type: "number" };
 const numOrNull = { type: ["number", "null"] };
@@ -46,7 +51,7 @@ const schema = {
   additionalProperties: false,
 } as const;
 
-async function viaClaude(b64: string, signal?: AbortSignal): Promise<Receipt> {
+async function viaClaude(b64: string, mediaType: ReceiptImageType, signal?: AbortSignal): Promise<Receipt> {
   const msg = await anthropic.messages.create({
     model: config.claude.model,
     max_tokens: config.receipt.maxTokens,
@@ -56,7 +61,7 @@ async function viaClaude(b64: string, signal?: AbortSignal): Promise<Receipt> {
       {
         role: "user",
         content: [
-          { type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } },
+          { type: "image", source: { type: "base64", media_type: mediaType, data: b64 } },
           { type: "text", text: config.receipt.prompt },
         ],
       },
@@ -67,7 +72,7 @@ async function viaClaude(b64: string, signal?: AbortSignal): Promise<Receipt> {
   return Receipt.parse(tu.input);
 }
 
-async function viaLmStudio(b64: string, signal?: AbortSignal): Promise<Receipt> {
+async function viaLmStudio(b64: string, mediaType: ReceiptImageType, signal?: AbortSignal): Promise<Receipt> {
   const res = await fetch(`${config.lmstudio.url}/chat/completions`, {
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(config.lmstudio.timeoutMs)]) : AbortSignal.timeout(config.lmstudio.timeoutMs),
     method: "POST",
@@ -79,7 +84,7 @@ async function viaLmStudio(b64: string, signal?: AbortSignal): Promise<Receipt> 
         {
           role: "user",
           content: [
-            { type: "image_url", image_url: { url: `data:image/jpeg;base64,${b64}` } },
+            { type: "image_url", image_url: { url: `data:${mediaType};base64,${b64}` } },
             { type: "text", text: config.receipt.prompt },
           ],
         },
@@ -96,6 +101,12 @@ async function viaLmStudio(b64: string, signal?: AbortSignal): Promise<Receipt> 
   return Receipt.parse(JSON.parse(content));
 }
 
-export function extractReceipt(b64: string, signal?: AbortSignal): Promise<Receipt> {
-  return config.receipt.provider === "lmstudio" ? viaLmStudio(b64, signal) : viaClaude(b64, signal);
+export function extractReceipt(
+  b64: string,
+  mediaType: ReceiptImageType,
+  signal?: AbortSignal,
+): Promise<Receipt> {
+  return config.receipt.provider === "lmstudio"
+    ? viaLmStudio(b64, mediaType, signal)
+    : viaClaude(b64, mediaType, signal);
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { extractReceipt } from "@/lib/receipt";
+import { extractReceipt, isReceiptImageType } from "@/lib/receipt";
 import { getDb, type UploadDoc } from "@/lib/db";
 
 export const runtime = "nodejs";
@@ -12,11 +12,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "image required" }, { status: 400 });
     }
 
+    const mediaType = image.type || "image/jpeg";
+    if (!isReceiptImageType(mediaType)) {
+      return NextResponse.json({ error: "image must be JPEG, PNG, or WebP" }, { status: 400 });
+    }
+
     const bytes = new Uint8Array(await image.arrayBuffer());
 
     let receipt;
     try {
-      receipt = await extractReceipt(Buffer.from(bytes).toString("base64"), req.signal);
+      receipt = await extractReceipt(
+        Buffer.from(bytes).toString("base64"),
+        mediaType,
+        req.signal,
+      );
     } catch (e) {
       if (req.signal.aborted) {
         console.log("[analyze] client disconnected, extraction cancelled");
