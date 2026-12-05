@@ -1,0 +1,10 @@
+node_modules
+.next
+dist
+.env
+.env.local
+*.tsbuildinfo
+next-env.d.ts
+apps/web/public/sw.js
+apps/web/public/swe-worker-*.js
+.DS_Store

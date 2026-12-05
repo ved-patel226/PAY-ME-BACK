@@ -1,0 +1,13 @@
+{
+  "name": "expedition",
+  "private": true,
+  "workspaces": ["apps/*", "services/*"],
+  "scripts": {
+    "dev": "npm run dev --workspace apps/web",
+    "dev:browser": "npm run dev --workspace services/browser",
+    "build": "npm run build --workspace apps/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:up": "docker compose up -d db",
+    "db:migrate": "psql \"$DATABASE_URL\" -f db/schema.sql"
+  }
+}
