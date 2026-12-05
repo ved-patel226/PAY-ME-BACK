@@ -14,7 +14,6 @@ export async function getDb(): Promise<Db> {
 }
 
 export interface UploadDoc {
-  s3_key: string;
   analysis: unknown;
   created_at: Date;
 }
@@ -23,5 +22,14 @@ export interface SmsMessageDoc {
   body: string;
   twilio_sid?: string;
   status?: string;
+  created_at: Date;
+}
+
+export interface UserDoc {
+  _id: string; // Slack user id
+  name: string;
+  picture: string | null;
+  team_id?: string;
+  last_login: Date;
   created_at: Date;
 }

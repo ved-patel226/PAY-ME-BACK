@@ -1,13 +1,20 @@
 {
   "name": "expedition",
   "private": true,
-  "workspaces": ["apps/*", "services/*"],
+  "workspaces": [
+    "apps/*",
+    "services/*"
+  ],
   "scripts": {
-    "dev": "npm run dev --workspace apps/web",
+    "dev": "./scripts/dev.sh",
+    "dev:web": "npm run dev --workspace apps/web",
     "dev:browser": "npm run dev --workspace services/browser",
+    "dev:agent": "npm run dev --workspace services/agent",
+    "agent:seed": "npm run seed --workspace services/agent",
+    "agent:tick": "npm run tick --workspace services/agent",
     "build": "npm run build --workspace apps/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "db:up": "docker compose up -d db",
-    "db:migrate": "psql \"$DATABASE_URL\" -f db/schema.sql"
+    "db:up": "docker compose up -d --wait mongo",
+    "db:down": "docker compose stop mongo"
   }
 }

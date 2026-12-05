@@ -1,8 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { extractReceipt } from "@/lib/receipt";
 import { getDb, type UploadDoc } from "@/lib/db";
-import { putImage } from "@/lib/s3";
 
 export const runtime = "nodejs";
 
@@ -24,18 +22,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: `could not read receipt: ${(e as Error).message}` }, { status: 422 });
     }
 
-    // Persistence is best-effort so scanning works without S3/Postgres configured (e.g. local dev).
-    const key = `uploads/${randomUUID()}.jpg`;
+    // Persistence is best-effort so scanning still works if Mongo is down.
     let stored = false;
     try {
-      await putImage(key, bytes, "image/jpeg");
-      await (await getDb()).collection<UploadDoc>("uploads").insertOne({ s3_key: key, analysis: receipt, created_at: new Date() });
+      await (await getDb()).collection<UploadDoc>("uploads").insertOne({ analysis: receipt, created_at: new Date() });
       stored = true;
     } catch (e) {
       console.warn("[analyze] storing upload failed (continuing):", (e as Error).message);
     }
 
-    return NextResponse.json({ key: stored ? key : null, stored, receipt });
+    return NextResponse.json({ stored, receipt });
   } catch (e) {
     console.error("[analyze] unexpected error:", e);
     return NextResponse.json({ error: (e as Error).message || "server error" }, { status: 500 });

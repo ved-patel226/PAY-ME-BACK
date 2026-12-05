@@ -1,10 +1,23 @@
-import { ImageCapture } from "@/components/ImageCapture";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ScanClient } from "./ScanClient";
 
-export default function Home() {
+export const metadata: Metadata = { title: "Scan a receipt · Pay Me Back" };
+
+export default function Scan() {
   return (
-    <main style={{ padding: 24, fontFamily: "system-ui" }}>
-      <h1>Expedition</h1>
-      <ImageCapture />
-    </main>
+    <>
+      <header className="nav">
+        <div className="container">
+          <Link className="mark" href="/">Pay Me Back</Link>
+          <Link href="/">Back to home</Link>
+        </div>
+      </header>
+      <main className="container scan">
+        <h1>Scan a receipt</h1>
+        <p className="lead">Take a photo at the table. We read every line.</p>
+        <ScanClient />
+      </main>
+    </>
   );
 }

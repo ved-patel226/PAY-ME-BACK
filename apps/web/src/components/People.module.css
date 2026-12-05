@@ -1,0 +1,15 @@
+.avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; object-fit: cover; background: var(--color-ink); color: var(--color-paper); font-weight: 600; text-transform: uppercase; flex: none; }
+.signin { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-lg); background: var(--color-ink); color: var(--color-paper); border: var(--rule-bar) solid var(--color-ink); font-weight: 600; text-transform: uppercase; text-decoration: none; }
+.signin:hover { background: var(--color-ink-2); }
+.me { display: flex; align-items: center; gap: var(--space-sm); }
+.link { background: none; border: 0; padding: 0; color: var(--color-muted); text-decoration: underline; cursor: pointer; font: inherit; }
+
+.picker { margin-top: var(--space-xl); max-width: 30rem; padding: var(--space-lg); border: var(--rule-box) solid var(--color-ink); }
+.picker h3 { margin: 0 0 var(--space-sm); }
+.picker input { width: 100%; min-height: 44px; padding: 0 var(--space-md); border: var(--rule-bar) solid var(--color-ink); background: var(--color-paper); font: inherit; }
+.results, .chips { list-style: none; margin: var(--space-sm) 0 0; padding: 0; display: grid; gap: var(--space-2xs); }
+.results button { display: flex; align-items: center; gap: var(--space-sm); width: 100%; padding: var(--space-xs); background: none; border: 0; text-align: left; cursor: pointer; font: inherit; }
+.results button:hover, .results button:focus-visible { background: var(--color-paper-3); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.chips li { display: inline-flex; align-items: center; gap: var(--space-xs); padding: var(--space-2xs) var(--space-sm); border: var(--rule-bar) solid var(--color-ink); border-radius: 999px; }
+.chips button { background: none; border: 0; cursor: pointer; font: inherit; }

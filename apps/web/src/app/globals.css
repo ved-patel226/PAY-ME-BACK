@@ -81,3 +81,9 @@ a { text-decoration-thickness: 2px; } a:hover { text-decoration-thickness: 3px; 
   .schedule__row { gap: var(--space-sm); }
 }
 @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+
+/* scan */
+.scan { padding-block: var(--space-2xl) var(--space-3xl); }
+.scan > * { max-width: 46rem; }
+.scan h1 { font-size: var(--text-display-s); }
+.scan .lead { margin-top: var(--space-md); margin-bottom: var(--space-xl); }
