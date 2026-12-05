@@ -9,7 +9,7 @@ export default async function Join({ params }: { params: Promise<{ code: string 
   return (
     <>
       <header className="nav nav--float">
-        <div className="container"><Link className="mark" href="/"><span className="mark__icon" aria-hidden="true">$</span>Pay Me Back</Link></div>
+        <div className="container"><Link className="mark" href="/"><img className="mark__icon" src="/logo-pfp.png" alt="" width={28} height={28} />Pay Me Back</Link></div>
       </header>
       <main className="container scan">
         <h1>Which one's yours?</h1>

@@ -66,7 +66,7 @@ export function NagThread() {
     <div className="dm" aria-label="Example reminder messages in Instagram DMs">
       <div className="dm__bar" aria-hidden="true">
         <svg className="dm__icon" viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        <span className="dm__avatar"><span>$</span></span>
+        <span className="dm__avatar"><img src="/logo-pfp.png" alt="" width={34} height={34} /></span>
         <div className="dm__who">
           <strong>paymeback0</strong>
           <span>Active now</span>
@@ -90,7 +90,7 @@ export function NagThread() {
             >
               {m.day && <span className="dm__day">{m.day}</span>}
               <div className="dm__row">
-                {!mine && <span className={`dm__mini${lastOfGroup ? "" : " dm__mini--hide"}`} aria-hidden="true">$</span>}
+                {!mine && <span className={`dm__mini${lastOfGroup ? "" : " dm__mini--hide"}`} aria-hidden="true"><img src="/logo-pfp.png" alt="" width={24} height={24} /></span>}
                 <p>{m.text}</p>
               </div>
             </motion.div>
@@ -124,7 +124,7 @@ export function InstaCard() {
         aria-label="A mock Instagram post shaming Alex"
       >
         <div className="insta__head">
-          <span className="insta__avatar">A</span>
+          <span className="insta__avatar"><img src="/logo-pfp.png" alt="" width={32} height={32} /></span>
           <strong>paymeback0</strong>
         </div>
         <div className="insta__photo">

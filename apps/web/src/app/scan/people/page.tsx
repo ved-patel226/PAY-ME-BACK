@@ -11,9 +11,7 @@ export default function People() {
       <header className="nav nav--float">
         <div className="container">
           <Link className="mark" href="/">
-            <span className="mark__icon" aria-hidden="true">
-              $
-            </span>
+            <img className="mark__icon" src="/logo-pfp.png" alt="" width={28} height={28} />
             Pay Me Back
           </Link>
           <UserBadge>

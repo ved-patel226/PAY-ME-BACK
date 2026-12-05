@@ -7,9 +7,13 @@ export default function Home() {
       <header className="nav nav--float">
         <div className="container">
           <a className="mark" href="#top">
-            <span className="mark__icon" aria-hidden="true">
-              $
-            </span>
+            <img
+              className="mark__icon"
+              src="/logo-pfp.png"
+              alt=""
+              width={28}
+              height={28}
+            />
             Pay Me Back
           </a>
           <nav className="nav__links" aria-label="Primary">
@@ -117,10 +121,10 @@ export default function Home() {
             <Reveal className="split__copy">
               <h2 id="insta-h">Still not paying?</h2>
               <p className="lead">
-                We&rsquo;ll post embarrassing pictures of you on our Instagram,
-                on your behalf.
+                We&rsquo;ll post feet pictures of you on our Instagram, on your
+                behalf.
               </p>
-              <p className="fineprint">With their consent. Probably.</p>
+              <p className="fineprint">We don't even need consent!</p>
             </Reveal>
             <InstaCard />
           </div>
@@ -148,9 +152,13 @@ export default function Home() {
         <div className="container">
           <div className="footer__brand">
             <a className="mark" href="#top">
-              <span className="mark__icon" aria-hidden="true">
-                $
-              </span>
+              <img
+                className="mark__icon"
+                src="/logo-pfp.png"
+                alt=""
+                width={28}
+                height={28}
+              />
               Pay Me Back
             </a>
             <p>Lost your money? We found it</p>
