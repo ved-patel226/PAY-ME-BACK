@@ -46,7 +46,7 @@ const schema = {
   additionalProperties: false,
 } as const;
 
-async function viaClaude(b64: string): Promise<Receipt> {
+async function viaClaude(b64: string, signal?: AbortSignal): Promise<Receipt> {
   const msg = await anthropic.messages.create({
     model: config.claude.model,
     max_tokens: config.receipt.maxTokens,
@@ -61,15 +61,15 @@ async function viaClaude(b64: string): Promise<Receipt> {
         ],
       },
     ],
-  });
+  }, { signal });
   const tu = msg.content.find((b) => b.type === "tool_use");
   if (!tu || tu.type !== "tool_use") throw new Error("no tool_use in response");
   return Receipt.parse(tu.input);
 }
 
-async function viaLmStudio(b64: string): Promise<Receipt> {
+async function viaLmStudio(b64: string, signal?: AbortSignal): Promise<Receipt> {
   const res = await fetch(`${config.lmstudio.url}/chat/completions`, {
-    signal: AbortSignal.timeout(config.lmstudio.timeoutMs),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(config.lmstudio.timeoutMs)]) : AbortSignal.timeout(config.lmstudio.timeoutMs),
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -96,6 +96,6 @@ async function viaLmStudio(b64: string): Promise<Receipt> {
   return Receipt.parse(JSON.parse(content));
 }
 
-export function extractReceipt(b64: string): Promise<Receipt> {
-  return config.receipt.provider === "lmstudio" ? viaLmStudio(b64) : viaClaude(b64);
+export function extractReceipt(b64: string, signal?: AbortSignal): Promise<Receipt> {
+  return config.receipt.provider === "lmstudio" ? viaLmStudio(b64, signal) : viaClaude(b64, signal);
 }

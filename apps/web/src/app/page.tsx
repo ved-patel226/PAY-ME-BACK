@@ -1,4 +1,3 @@
-import { Waitlist } from "@/components/Waitlist";
 
 export default function Home() {
   return (
@@ -9,7 +8,7 @@ export default function Home() {
             <a className="mark" href="#top">Pay Me Back</a>
             <span className="badge">AI-powered B2C SaaS</span>
           </div>
-          <a href="#join">Get early access</a>
+          <a href="/scan">Try it</a>
         </div>
       </header>
 
@@ -20,7 +19,7 @@ export default function Home() {
               <h1>They never pay you back.</h1>
               <p className="lead">Snap the receipt, tag who ate what, and we do the chasing.</p>
               <div className="actions">
-                <a className="btn btn--primary" href="#join">Get early access</a>
+                <a className="btn btn--primary" href="/scan">Try it</a>
                 <a className="btn" href="#nagging">See the nagging</a>
               </div>
             </div>
@@ -59,7 +58,7 @@ export default function Home() {
         <section className="section" id="join" aria-labelledby="join-h">
           <div className="container">
             <h2 id="join-h">Never again.</h2>
-            <Waitlist />
+            <a className="btn btn--primary" href="/scan">Try it</a>
             <p className="joke">AI-powered. B2C. SaaS. We said all three so investors would stop asking.</p>
           </div>
         </section>
@@ -68,7 +67,7 @@ export default function Home() {
       <footer className="footer">
         <div className="container">
           <a className="mark" href="#top">Pay Me Back</a>
-          <nav aria-label="Footer"><a href="#nagging">The nagging</a><a href="#join">Get early access</a></nav>
+          <nav aria-label="Footer"><a href="#nagging">The nagging</a><a href="/scan">Try it</a></nav>
         </div>
       </footer>
     </>

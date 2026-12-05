@@ -16,8 +16,12 @@ export async function POST(req: Request) {
 
     let receipt;
     try {
-      receipt = await extractReceipt(Buffer.from(bytes).toString("base64"));
+      receipt = await extractReceipt(Buffer.from(bytes).toString("base64"), req.signal);
     } catch (e) {
+      if (req.signal.aborted) {
+        console.log("[analyze] client disconnected, extraction cancelled");
+        return new NextResponse(null, { status: 499 });
+      }
       console.error("[analyze] extraction failed:", e);
       return NextResponse.json({ error: `could not read receipt: ${(e as Error).message}` }, { status: 422 });
     }

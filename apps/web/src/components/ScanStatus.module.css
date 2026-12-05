@@ -1,0 +1,8 @@
+.bar { position: fixed; top: 0; left: 0; right: 0; z-index: var(--z-toast); display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: var(--space-2xs) var(--space-sm); padding: var(--space-xs) var(--space-md); background: var(--color-ink); color: var(--color-paper); font: 400 var(--text-sm)/1.3 var(--font-body); }
+.bar strong { font-weight: 700; }
+.err { background: var(--color-accent-2-deep); color: var(--color-accent-ink); }
+.err a { color: inherit; text-decoration: underline; }
+.marker { animation: pulse 1.2s ease-in-out infinite; }
+.meta { opacity: 0.7; font-variant-numeric: tabular-nums; }
+@keyframes pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .marker { animation: none; } }

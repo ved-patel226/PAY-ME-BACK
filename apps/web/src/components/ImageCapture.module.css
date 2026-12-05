@@ -32,3 +32,7 @@
 .steps > li { flex-wrap: wrap; }
 .substeps { list-style: none; flex-basis: 100%; margin: var(--space-xs) 0 var(--space-2xs) 1.25em; padding: 0; display: grid; gap: var(--space-2xs); font-size: var(--text-sm); }
 .substeps li { display: flex; gap: var(--space-xs); align-items: baseline; }
+
+.statusBar { position: fixed; top: 0; left: 0; right: 0; z-index: var(--z-toast); display: flex; justify-content: center; align-items: baseline; gap: var(--space-xs); padding: var(--space-xs) var(--space-md); background: var(--color-ink); color: var(--color-paper); font: 600 var(--text-sm)/1.2 var(--font-body); }
+.statusBar .marker { animation: pulse 1.2s ease-in-out infinite; }
+.statusBar .elapsed { opacity: 0.7; font-variant-numeric: tabular-nums; }

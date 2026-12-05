@@ -25,11 +25,3 @@ export interface SmsMessageDoc {
   created_at: Date;
 }
 
-export interface UserDoc {
-  _id: string; // Slack user id
-  name: string;
-  picture: string | null;
-  team_id?: string;
-  last_login: Date;
-  created_at: Date;
-}
