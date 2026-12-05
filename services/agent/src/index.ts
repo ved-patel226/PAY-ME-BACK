@@ -6,7 +6,7 @@ console.log(
   `agent up: model=${config.lm.model} send=${config.sendMode} reminders@${config.reminderHours.join("/")}h x${config.timeScale}`,
 );
 console.log(
-  `pay agents: heartbeat ${config.payAgent.heartbeatMs / 1000}s, penalty after ${config.payAgent.penaltyAfterMs / 1000}s, instagram=${config.penalty.mode}`,
+  `pay agents: heartbeat ${config.payAgent.heartbeatMs / 1000}s x${config.payAgent.intervals} after first, penalty after ${config.payAgent.penaltyAfterMs / 1000}s, instagram=${config.penalty.mode}`,
 );
 
 let running = false;

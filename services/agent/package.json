@@ -7,6 +7,7 @@
     "tick": "tsx --env-file-if-exists=../../apps/web/.env.local src/tick.ts",
     "seed": "tsx --env-file-if-exists=../../apps/web/.env.local src/seed.ts",
     "pay": "tsx --env-file-if-exists=../../apps/web/.env.local src/payAgent.ts",
+    "sim": "tsx --env-file-if-exists=../../apps/web/.env.local src/sim.ts",
     "reply": "tsx --env-file-if-exists=../../apps/web/.env.local src/reply.ts",
     "typecheck": "tsc --noEmit"
   },

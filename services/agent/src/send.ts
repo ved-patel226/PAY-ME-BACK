@@ -1,11 +1,18 @@
 import { config } from "./config.ts";
-import { collections, type DebtDoc } from "./db.ts";
+import { collections, getDb, type DebtDoc } from "./db.ts";
+
+export interface SimMessage { phone: string; name?: string; direction: "in" | "out"; body: string; at: Date }
+export const simMessages = async () => (await getDb()).collection<SimMessage>("sim_messages");
 
 /**
  * Send one WhatsApp message through services/whatsapp (POST /send), or just print it in console mode.
  * The WhatsApp service must be running and linked (npm run dev:whatsapp).
  */
 export async function sendMessage(to: string, label: string, body: string) {
+  if (config.sendMode === "sim") {
+    await (await simMessages()).insertOne({ phone: to, name: label, direction: "out", body, at: new Date() });
+    return;
+  }
   if (config.sendMode === "console") {
     console.log(`\n[whatsapp -> ${label} ${to}]\n${body}\n`);
     return;

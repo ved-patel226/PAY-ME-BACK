@@ -9,8 +9,8 @@ const Env = z.object({
   MONGODB_URI: z.string().default("mongodb://localhost:27017"),
   MONGODB_DB: z.string().default("expedition"),
 
-  /** "console" logs messages only (default, safe). "whatsapp" really sends them via services/whatsapp. */
-  SEND_MODE: z.enum(["console", "whatsapp"]).default("console"),
+  /** "console" logs messages only (default, safe). "sim" stores them for the simulator site (npm run sim). "whatsapp" really sends them via services/whatsapp. */
+  SEND_MODE: z.enum(["console", "whatsapp", "sim"]).default("console"),
   /** The WhatsApp service's local send endpoint (WHATSAPP_SEND_PORT there). */
   WHATSAPP_SEND_URL: z.string().url().default("http://127.0.0.1:3100/send"),
 
@@ -25,8 +25,11 @@ const Env = z.object({
 
   /** Payment agent: how often it nags everyone who hasn't paid on a started receipt. */
   HEARTBEAT_SECONDS: z.coerce.number().positive().default(10),
-  /** Seconds after the host presses Start before unpaid, consenting participants are penalized. */
-  PENALTY_AFTER_SECONDS: z.coerce.number().positive().default(60),
+  /**
+   * Follow-up nudges after the first message. The photo is posted one heartbeat after the last one,
+   * i.e. (HEARTBEAT_INTERVALS + 1) * HEARTBEAT_SECONDS after the first message. 0 = one message, then post.
+   */
+  HEARTBEAT_INTERVALS: z.coerce.number().int().min(0).default(5),
   /** "dry" logs what it would post (default, safe). "live" really posts to Instagram. */
   PENALTY_MODE: z.enum(["dry", "live"]).default("dry"),
   /** How long the model gets to think per heartbeat before the template is used. */
@@ -54,7 +57,8 @@ export const config = {
   publicBaseUrl: env.PUBLIC_BASE_URL.replace(/\/+$/, ""),
   payAgent: {
     heartbeatMs: env.HEARTBEAT_SECONDS * 1000,
-    penaltyAfterMs: env.PENALTY_AFTER_SECONDS * 1000,
+    intervals: env.HEARTBEAT_INTERVALS,
+    penaltyAfterMs: (env.HEARTBEAT_INTERVALS + 1) * env.HEARTBEAT_SECONDS * 1000,
     llmTimeoutMs: env.HEARTBEAT_LLM_TIMEOUT_MS,
   },
   penalty: {

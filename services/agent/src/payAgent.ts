@@ -4,7 +4,7 @@ import { closeDb } from "./db.ts";
 import { chat } from "./llm.ts";
 import { canPublish, publishPenalty } from "./penalty.ts";
 import {
-  ensurePayIndexes, owedCents, payCollections,
+  ensurePayIndexes, hostName, owedCents, payCollections,
   type AgentDoc, type AgentLogEntry, type AgentParticipant, type PenaltyState, type ReceiptParticipant, type ReceiptRecord,
 } from "./receipts.ts";
 import { sendMessage } from "./send.ts";
@@ -12,9 +12,10 @@ import { usd } from "./split.ts";
 
 /**
  * Payment agent. Once the host presses Start on a receipt, one agent per receipt:
- *   - every HEARTBEAT_SECONDS (10s) thinks about who still owes, then texts each of them a nudge;
- *   - at PENALTY_AFTER_SECONDS (60s) after it started, posts the photo of each unpaid participant who
- *     consented (see penalty.ts for the gates), then finishes.
+ *   - texts each unpaid person right away, then HEARTBEAT_INTERVALS more times, every HEARTBEAT_SECONDS;
+ *   - one HEARTBEAT_SECONDS after the last nudge ((HEARTBEAT_INTERVALS + 1) * HEARTBEAT_SECONDS after the
+ *     first message), posts the photo of each unpaid participant who consented (see penalty.ts for the
+ *     gates), then finishes.
  * Its state lives in `pay_agents` and is served publicly by GET /api/agents.
  */
 
@@ -54,28 +55,26 @@ function sync(r: ReceiptRecord, prev: AgentParticipant[]): AgentParticipant[] {
   });
 }
 
-function template(p: AgentParticipant, secondsLeft: number, withdrawUrl: string, merchant: string): string {
-  const amt = usd(p.owed_cents);
-  const stakes = p.consent === "given"
-    ? ` In ${secondsLeft}s your photo gets posted, like you agreed. Changed your mind? ${withdrawUrl}`
-    : "";
-  return `${p.name}, you owe ${amt} for ${merchant}. Pay the host now.${stakes}`;
+function template(p: AgentParticipant, host: string, merchant: string): string {
+  return `${p.name}, you owe ${host} ${usd(p.owed_cents)} for ${merchant}. Pay now. Or else`;
 }
 
 /** Ask the model to reason about the group and write each nudge. Falls back to templates per person. */
 async function think(agent: AgentDoc, due: AgentParticipant[], secondsLeft: number, withdrawUrl: string) {
   const merchant = agent.merchant ?? "the meal";
-  const fallback = new Map(due.map((p) => [p.id, template(p, secondsLeft, withdrawUrl, merchant)]));
+  const host = agent.host_name ?? "the host";
+  const fallback = new Map(due.map((p) => [p.id, template(p, host, merchant)]));
 
   const system =
     "You are a payment-reminder agent for a group bill split. Every few seconds you get the list of people who " +
     "haven't paid yet. First think briefly about who to push and how (escalate tone with each reminder, but never " +
     "insult or threaten anything except what is stated). Then write one WhatsApp message per person, under 200 characters, " +
-    "that states their exact amount. For people with consent=given, say their photo will be posted when the timer " +
+    "that states their exact amount and that it is owed to the host, by name. For people with consent=given, say their photo will be posted when the timer " +
     "runs out and include the withdraw link. For everyone else, do not mention any photo. " +
     'Reply with JSON only: {"thinking": "...", "messages": {"<id>": "<message>"}}';
   const user = JSON.stringify({
     place: merchant,
+    host,
     seconds_left: secondsLeft,
     heartbeat: agent.heartbeats + 1,
     withdraw_link: withdrawUrl,
@@ -129,12 +128,16 @@ async function heartbeat(agent: AgentDoc, r: ReceiptRecord, now: Date) {
     }
   }
 
+  // The model can take seconds to answer, so time from when the messages actually went out:
+  // the photo never posts sooner than the "In Ns" the message promised, and the next beat is a full interval away.
+  const sentAt = new Date();
+  const deadline = new Date(Math.max(agent.deadline_at.getTime(), sentAt.getTime() + secondsLeft * 1000));
   const filterName = (id: string) => `p${id.replace(/[^A-Za-z0-9]/g, "")}`;
   await agents.updateOne(
     { code: agent.code },
     {
       ...(sent.length && { $inc: Object.fromEntries(sent.map((id) => [`participants.$[${filterName(id)}].reminders`, 1])) }),
-      $set: { activity: "idle", updated_at: new Date() },
+      $set: { activity: "idle", deadline_at: deadline, next_heartbeat_at: new Date(sentAt.getTime() + agent.heartbeat_ms), updated_at: sentAt },
       $push: { log: { $each: [log("think", thinking), log("heartbeat", `Beat ${agent.heartbeats + 1}: nudged ${due.map((p) => p.name).join(", ")} (${secondsLeft}s left)`)], $slice: -50 } },
     },
     sent.length ? { arrayFilters: sent.map((id) => ({ [`${filterName(id)}.id`]: id })) } : {},
@@ -148,14 +151,16 @@ async function penalize(agent: AgentDoc, r: ReceiptRecord, now: Date) {
   for (const ap of agent.participants.filter((p) => p.penalty === "waiting")) {
     const p = r.participants.find((x) => x.id === ap.id);
     if (!p) continue;
-    const setState = (penalty: PenaltyState, note: string, extra: Record<string, unknown> = {}, kind: AgentLogEntry["kind"] = "penalty") =>
-      agents.updateOne(
+    const setState = (penalty: PenaltyState, note: string, extra: Record<string, unknown> = {}, kind: AgentLogEntry["kind"] = "penalty") => {
+      console.log(`\n[instagram ${penalty} -> ${ap.name}]\n${note}\n`);
+      return agents.updateOne(
         { code: agent.code, "participants.id": ap.id },
         {
           $set: { "participants.$.penalty": penalty, "participants.$.penalty_note": note, ...extra, updated_at: new Date() },
           $push: { log: { $each: [log(kind, `${ap.name}: ${note}`)], $slice: -50 } },
         },
       );
+    };
 
     const [ok, reason] = canPublish(p, agent.deadline_at, now);
     if (!ok) { await setState(p.paid_at ? "paid" : "blocked", reason); continue; }
@@ -192,10 +197,12 @@ async function runOne(r: ReceiptRecord, now: Date) {
     const fresh: AgentDoc = {
       code: r.code,
       merchant: r.receipt.merchant,
+      host_name: await hostName(r),
       status: "running",
       mode: config.penalty.mode,
       started_at: start,
-      deadline_at: new Date(start.getTime() + config.payAgent.penaltyAfterMs),
+      // Counted from the first message (sent now), so it says exactly HEARTBEAT_SECONDS * (intervals + 1).
+      deadline_at: new Date(now.getTime() + config.payAgent.penaltyAfterMs),
       heartbeat_ms: config.payAgent.heartbeatMs,
       heartbeats: 0,
       last_heartbeat_at: null,
@@ -211,6 +218,11 @@ async function runOne(r: ReceiptRecord, now: Date) {
     agent = fresh;
   }
   if (agent.status === "finished") return;
+  if (agent.host_name === undefined) {
+    // Agents started before host names were stored: look it up once.
+    agent.host_name = await hostName(r);
+    await agents.updateOne({ code: r.code }, { $set: { host_name: agent.host_name } });
+  }
 
   // Refresh paid/consent/amounts from the receipt and note anyone who just paid.
   const before = agent.participants;
@@ -266,7 +278,7 @@ export async function runPayAgents(now = new Date()) {
 
 // `npm run pay --workspace services/agent` runs the payment agents on their own.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  console.log(`pay agents up: heartbeat ${config.payAgent.heartbeatMs / 1000}s, penalty after ${config.payAgent.penaltyAfterMs / 1000}s, mode=${config.penalty.mode}, whatsapp=${config.sendMode}`);
+  console.log(`pay agents up: heartbeat ${config.payAgent.heartbeatMs / 1000}s x${config.payAgent.intervals} after first, penalty after ${config.payAgent.penaltyAfterMs / 1000}s, mode=${config.penalty.mode}, whatsapp=${config.sendMode}`);
   const stop = () => closeDb().finally(() => process.exit(0));
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);

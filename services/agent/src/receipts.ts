@@ -26,6 +26,8 @@ export interface ReceiptParticipant {
 
 export interface ReceiptRecord {
   code: string;
+  /** Google account (`sub`) of the host, a key into the web app's `users` collection. */
+  host_sub?: string;
   started: boolean;
   started_at?: Date;
   receipt: {
@@ -71,6 +73,8 @@ export interface AgentLogEntry {
 export interface AgentDoc {
   code: string;
   merchant: string | null;
+  /** The host's name, from their Google account; used in the reminders. */
+  host_name?: string | null;
   status: "running" | "finished";
   mode: "dry" | "live";
   started_at: Date;
@@ -93,6 +97,13 @@ export async function payCollections() {
   const db = await getDb();
   const agents = db.collection<AgentDoc>("pay_agents");
   return { receipts: db.collection<ReceiptRecord>("receipts"), agents };
+}
+
+/** The host's display name from the web app's `users` collection, or null if unknown. */
+export async function hostName(r: ReceiptRecord): Promise<string | null> {
+  if (!r.host_sub) return null;
+  const user = await (await getDb()).collection<{ google_sub: string; name?: string }>("users").findOne({ google_sub: r.host_sub });
+  return user?.name?.trim() || null;
 }
 
 let indexed: Promise<unknown> | undefined;
