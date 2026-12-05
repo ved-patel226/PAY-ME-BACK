@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { extractReceipt, isReceiptImageType } from "@/lib/receipt";
+import { getUser } from "@/lib/auth";
 import { getDb, type UploadDoc } from "@/lib/db";
 
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
+  if (!(await getUser())) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   try {
     const form = await req.formData();
     const image = form.get("image");

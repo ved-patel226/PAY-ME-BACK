@@ -1,63 +1,99 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useScan } from "@/components/ScanProvider";
+import { ScanStatus, useScan } from "@/components/ScanProvider";
 import styles from "./People.module.css";
 
-interface Person { name: string; phone: string; items: number[] }
-const blank = (): Person => ({ name: "", phone: "", items: [] });
-const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+interface Joined { id: string; name: string; phone?: string; items: number[] }
+interface Host { code: string; hostToken: string }
 
 export function PeopleClient() {
-  const { phase, receipt, error } = useScan();
+  const { phase, receipt } = useScan();
   const router = useRouter();
+  const [host, setHost] = useState<Host | null>(null);
+  const [people, setPeople] = useState<Joined[]>([]);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const creating = useRef(false);
 
-  // No scan in progress (refresh, direct visit): this page isn't reachable, so go back to /scan.
-  useEffect(() => { if (phase === "idle") router.replace("/scan"); }, [phase, router]);
-  const [people, setPeople] = useState<Person[]>([blank()]);
-  const [saved, setSaved] = useState(false);
+  // Resume an existing session after a refresh; otherwise it's created once the scan finishes.
+  useEffect(() => {
+    const saved = sessionStorage.getItem("session");
+    if (saved) setHost(JSON.parse(saved));
+    else if (phase === "idle") router.replace("/scan");
+  }, [phase, router]);
 
-  const update = (i: number, patch: Partial<Person>) =>
-    setPeople((p) => p.map((x, j) => (j === i ? { ...x, ...patch } : x)));
-  const toggle = (i: number, item: number) =>
-    update(i, { items: people[i].items.includes(item) ? people[i].items.filter((n) => n !== item) : [...people[i].items, item] });
+  useEffect(() => {
+    if (host || creating.current || phase !== "done" || !receipt) return;
+    creating.current = true;
+    fetch("/api/sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ receipt }),
+    })
+      .then(async (r) => {
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error ?? "Could not create the link.");
+        sessionStorage.setItem("session", JSON.stringify(d));
+        setHost(d);
+      })
+      .catch((e) => { creating.current = false; setFailure(e.message); });
+  }, [host, phase, receipt]);
 
-  if (phase === "idle") return null;
+  const poll = useCallback(async () => {
+    if (!host) return;
+    const r = await fetch(`/api/sessions/${host.code}`, { headers: { "x-host-token": host.hostToken }, cache: "no-store" });
+    if (r.ok) setPeople((await r.json()).participants);
+  }, [host]);
 
-  const valid = people.every((p) => p.name.trim() && p.phone.replace(/\D/g, "").length >= 10);
+  useEffect(() => {
+    if (!host) return;
+    poll();
+    const t = setInterval(poll, 4000);
+    return () => clearInterval(t);
+  }, [host, poll]);
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    sessionStorage.setItem("people", JSON.stringify(people));
-    setSaved(true);
+  const link = host ? `${window.location.origin}/j/${host.code}` : "";
+
+  async function share() {
+    if (navigator.share) {
+      try { await navigator.share({ url: link }); return; } catch { /* cancelled: fall through to copy */ }
+    }
+    await navigator.clipboard.writeText(link);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  if (!host) {
+    if (phase === "idle") return null;
+    return (
+      <>
+        <ScanStatus />
+        {failure && <p role="alert">{failure}</p>}
+        {phase === "running" && <p className={styles.wait}>Your link shows up here when the receipt is read.</p>}
+      </>
+    );
   }
 
   return (
-    <form onSubmit={submit} className={styles.form}>
-      {people.map((p, i) => (
-        <fieldset className={styles.person} key={i}>
-          <legend>Person {i + 1}</legend>
-          <label>Name<input value={p.name} onChange={(e) => update(i, { name: e.target.value })} autoComplete="off" required /></label>
-          <label>Phone number<input type="tel" inputMode="tel" value={p.phone} onChange={(e) => update(i, { phone: e.target.value })} placeholder="(555) 123-4567" required /></label>
-          <div className={styles.ate}>
-            <span>What they ate</span>
-            {!receipt && phase === "running" && <em className={styles.wait}>Reading the receipt… items will show up here.</em>}
-            {!receipt && phase === "error" && <em className={styles.wait}>{error}</em>}
-            {receipt?.items.map((item, n) => (
-              <label key={n} className={styles.item}>
-                <input type="checkbox" checked={p.items.includes(n)} onChange={() => toggle(i, n)} />
-                {item.name} <span>{usd(item.price)}</span>
-              </label>
-            ))}
-          </div>
-          {people.length > 1 && <button type="button" className={styles.link} onClick={() => setPeople(people.filter((_, j) => j !== i))}>Remove</button>}
-        </fieldset>
-      ))}
+    <div className={styles.form}>
+      <ScanStatus />
+      <fieldset className={styles.person}>
+        <legend>Your link</legend>
+        <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Share link" />
+        <button type="button" className={styles.submit} onClick={share}>{copied ? "Copied" : "Share link"}</button>
+      </fieldset>
 
-      <button type="button" className={styles.add} onClick={() => setPeople([...people, blank()])}>+ Add person</button>
-      <button type="submit" className={styles.submit} disabled={!valid}>Continue</button>
-      {saved && <p role="status">Saved {people.length} {people.length === 1 ? "person" : "people"}.</p>}
-    </form>
+      <fieldset className={styles.person}>
+        <legend>Joined ({people.length})</legend>
+        {people.length === 0 && <em className={styles.wait}>Nobody yet. People show up here as they open the link.</em>}
+        {people.map((p) => (
+          <div key={p.id}>
+            <strong>{p.name}</strong> <span className={styles.wait}>{p.phone} · {p.items.length} {p.items.length === 1 ? "item" : "items"}</span>
+          </div>
+        ))}
+      </fieldset>
+    </div>
   );
 }

@@ -10,7 +10,7 @@ export default function Scan() {
       <header className="nav">
         <div className="container">
           <Link className="mark" href="/">Pay Me Back</Link>
-          <Link href="/">Back to home</Link>
+          <a href="/api/auth/logout">Sign out</a>
         </div>
       </header>
       <main className="container scan">

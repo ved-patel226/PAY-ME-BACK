@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PeopleClient } from "./PeopleClient";
 
-export const metadata: Metadata = { title: "Who's splitting? · Pay Me Back" };
+export const metadata: Metadata = { title: "Send the link · Pay Me Back" };
 
 export default function People() {
   return (
@@ -14,8 +14,8 @@ export default function People() {
         </div>
       </header>
       <main className="container scan">
-        <h1>Who's splitting?</h1>
-        <p className="lead">Add everyone at the table: their name, number, and what they ate.</p>
+        <h1>Send the link</h1>
+        <p className="lead">Send this link to everyone at the table. They add their own name, number, and what they ate.</p>
         <PeopleClient />
       </main>
     </>

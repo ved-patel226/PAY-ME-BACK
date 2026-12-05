@@ -1,5 +1,9 @@
+import { redirect } from "next/navigation";
 import { ScanProvider } from "@/components/ScanProvider";
+import { getUser } from "@/lib/auth";
 
-export default function ScanLayout({ children }: { children: React.ReactNode }) {
+// Only signed-in hosts can scan; participants use /j/<code> instead.
+export default async function ScanLayout({ children }: { children: React.ReactNode }) {
+  if (!(await getUser())) redirect("/signin");
   return <ScanProvider>{children}</ScanProvider>;
 }
