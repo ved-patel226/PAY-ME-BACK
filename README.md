@@ -1,11 +1,10 @@
 PAY ME BACK
 
-
 ## Stack
 
-- `apps/web` — Next.js + TypeScript PWA (serwist), API routes for Claude vision, Twilio SMS, Postgres, S3/R2
+- `apps/web` — Next.js + TypeScript PWA (serwist), API routes for Claude vision, Twilio SMS, MongoDB, S3/R2
 - `services/browser` — local Hono + Playwright service (binds to 127.0.0.1)
-- `db/schema.sql` — Postgres schema; `docker-compose.yml` — local Postgres
+- `docker-compose.yml` — local MongoDB (collections `uploads`, `sms_messages` are created on first write)
 
 ## Getting started
 

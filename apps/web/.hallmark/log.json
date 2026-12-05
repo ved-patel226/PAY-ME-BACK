@@ -1,0 +1,14 @@
+[
+ {
+  "shape": "Bill",
+  "theme": "overprint",
+  "hero": "Stage",
+  "nav": "edge-aligned wordmark, badge, one action",
+  "footer": "mast",
+  "imagery": "the product, built",
+  "signature": "overdue amount as a two-ink ticket stub",
+  "prompt": "Pay Me Back landing, joke tone",
+  "date": "2026-12-05",
+  "mode": "build"
+ }
+]

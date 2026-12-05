@@ -2,8 +2,8 @@
   "name": "web",
   "private": true,
   "scripts": {
-    "dev": "next dev --webpack",
-    "build": "next build --webpack",
+    "dev": "next dev",
+    "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit"
   },
@@ -11,8 +11,8 @@
     "@anthropic-ai/sdk": "latest",
     "@aws-sdk/client-s3": "^3.600.0",
     "@serwist/next": "^9.0.0",
+    "mongodb": "^7.10.0",
     "next": "^15.0.0",
-    "pg": "^8.12.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "serwist": "^9.0.0",
@@ -21,7 +21,6 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "@types/pg": "^8.11.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "typescript": "^5.6.0"

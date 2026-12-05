@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Expedition",
-  applicationName: "Expedition",
+  title: "Pay Me Back",
+  description: "Snap the receipt, tag who ate what, and we do the chasing.",
+  applicationName: "Pay Me Back",
 };
 
 export const viewport: Viewport = { themeColor: "#111111" };
@@ -11,6 +13,11 @@ export const viewport: Viewport = { themeColor: "#111111" };
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link href="https://fonts.googleapis.com/css2?family=Jost:wght@700&family=Karla:wght@400;600&display=swap" rel="stylesheet" />
+      </head>
       <body>{children}</body>
     </html>
   );
