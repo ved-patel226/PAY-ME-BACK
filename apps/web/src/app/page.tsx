@@ -1,73 +1,116 @@
+import { Hero } from "@/components/landing/Hero";
+import { InstaCard, NagThread, Reveal } from "@/components/landing/Motion";
 
 export default function Home() {
   return (
     <>
-      <header className="nav">
+      <header className="nav nav--float">
         <div className="container">
-          <div className="brand">
-            <a className="mark" href="#top">Pay Me Back</a>
-            <span className="badge">AI-powered B2C SaaS</span>
-          </div>
-          <a href="/scan">Try it</a>
+          <a className="mark" href="#top"><span className="mark__icon" aria-hidden="true">$</span>Pay Me Back</a>
+          <nav className="nav__links" aria-label="Primary">
+            <a href="#how">How it works</a>
+            <a href="#nagging">The nagging</a>
+            <a href="#insta">Escalation</a>
+          </nav>
+          <a className="btn btn--primary btn--sm" href="/scan">Try it</a>
         </div>
       </header>
 
       <main id="top">
-        <section className="hero">
+        <Hero />
+
+        <section className="section" id="how" aria-labelledby="how-h">
           <div className="container">
-            <div>
-              <h1>They never pay you back.</h1>
-              <p className="lead">Snap the receipt, tag who ate what, and we do the chasing.</p>
-              <div className="actions">
-                <a className="btn btn--primary" href="/scan">Try it</a>
-                <a className="btn" href="#nagging">See the nagging</a>
-              </div>
+            <Reveal className="section__head">
+              <p className="eyebrow">How it works</p>
+              <h2 id="how-h">Three steps. Then you&rsquo;re&nbsp;done.</h2>
+            </Reveal>
+            <div className="cards">
+              <Reveal className="card" delay={0}>
+                <div className="card__art card__art--scan" aria-hidden="true">
+                  <div className="mini-receipt"><i /><i /><i /><i /><i /></div>
+                  <span className="scanline" />
+                </div>
+                <span className="card__num">01</span>
+                <h3>Snap the receipt</h3>
+                <p>Take a photo at the table. AI reads every line, tax and tip.</p>
+              </Reveal>
+              <Reveal className="card" delay={0.1}>
+                <div className="card__art card__art--tag" aria-hidden="true">
+                  <span className="tag" style={{ background: "#0f9f5c" }}>Sam · Cacio e pepe</span>
+                  <span className="tag" style={{ background: "#ff5a36" }}>Alex · Negroni x2</span>
+                  <span className="tag" style={{ background: "#1f8bff" }}>Jo · Margherita</span>
+                </div>
+                <span className="card__num">02</span>
+                <h3>Tag who ate what</h3>
+                <p>Shared plates, tax and tip get split evenly. No spreadsheet.</p>
+              </Reveal>
+              <Reveal className="card" delay={0.2}>
+                <div className="card__art card__art--walk" aria-hidden="true">
+                  <span className="zzz">z</span><span className="zzz">z</span><span className="zzz">z</span>
+                </div>
+                <span className="card__num">03</span>
+                <h3>Walk away</h3>
+                <p>We message everyone until they pay. You never send an awkward text.</p>
+              </Reveal>
             </div>
           </div>
         </section>
 
-        <section className="section" aria-labelledby="how">
-          <div className="container">
-            <h2 id="how">Three steps. Then you&rsquo;re done.</h2>
-            <div className="cells">
-              <div className="cell"><span className="figure">1</span><h3>Upload the receipt</h3><p>Take a photo at the table.</p></div>
-              <div className="cell"><span className="figure">2</span><h3>Tag who ate what</h3><p>Shared plates, tax and tip split evenly.</p></div>
-              <div className="cell"><span className="figure">3</span><h3>Walk away</h3><p>We message everyone until they pay.</p></div>
-            </div>
+        <section className="section section--sunk" id="nagging" aria-labelledby="nag-h">
+          <div className="container split">
+            <Reveal className="split__copy">
+              <p className="eyebrow">The nagging</p>
+              <h2 id="nag-h">We nag so you don&rsquo;t have&nbsp;to.</h2>
+              <p className="lead">Friendly at first. Then less friendly. Reminders escalate on a schedule until the money shows up.</p>
+              <ul className="ticks">
+                <li>Reminders arrive on WhatsApp, written by AI</li>
+                <li>They reply &ldquo;sent it on Venmo&rdquo; and we back off</li>
+                <li>You confirm, and the chasing stops</li>
+              </ul>
+            </Reveal>
+            <NagThread />
           </div>
         </section>
 
-        <section className="section band" id="nagging" aria-labelledby="nag">
-          <div className="container">
-            <h2 id="nag">We nag so you don&rsquo;t have to.</h2>
-            <div className="schedule">
-              <div className="schedule__row"><span className="schedule__day">Day 1</span><p className="schedule__msg schedule__msg--owes">Hey, you owe Sam $14.50 for dinner.</p></div>
-              <div className="schedule__row"><span className="schedule__day">Day 1.5</span><p className="schedule__msg schedule__msg--owes">Still waiting on that $14.50.</p></div>
-              <div className="schedule__row"><span className="schedule__day">Day 2</span><p className="schedule__msg schedule__msg--late">Sam has now mentioned this to everyone.</p></div>
-            </div>
-          </div>
-        </section>
-
-        <section className="section ink" aria-labelledby="insta">
-          <div className="container">
-            <h2 id="insta">Still not paying?</h2>
-            <p className="lead">We&rsquo;ll post embarrassing pictures of you on your Instagram, on your behalf.</p>
+        <section className="section section--ink" id="insta" aria-labelledby="insta-h">
+          <div className="container split">
+            <Reveal className="split__copy">
+              <p className="eyebrow eyebrow--dark">Escalation</p>
+              <h2 id="insta-h">Still not paying?</h2>
+              <p className="lead">We&rsquo;ll post embarrassing pictures of you on your Instagram, on your behalf.</p>
+              <p className="fineprint">With their consent. Probably.</p>
+            </Reveal>
+            <InstaCard />
           </div>
         </section>
 
         <section className="section" id="join" aria-labelledby="join-h">
           <div className="container">
-            <h2 id="join-h">Never again.</h2>
-            <a className="btn btn--primary" href="/scan">Try it</a>
-            <p className="joke">AI-powered. B2C. SaaS. We said all three so investors would stop asking.</p>
+            <Reveal className="cta">
+              <h2 id="join-h">Never chase a friend again.</h2>
+              <p className="lead">Free to try. Takes about thirty seconds at the table.</p>
+              <div className="actions">
+                <a className="btn btn--light btn--lg" href="/scan">Split a receipt</a>
+              </div>
+              <p className="joke">AI-powered. B2C. SaaS. We said all three so investors would stop asking.</p>
+            </Reveal>
           </div>
         </section>
       </main>
 
       <footer className="footer">
         <div className="container">
-          <a className="mark" href="#top">Pay Me Back</a>
-          <nav aria-label="Footer"><a href="#nagging">The nagging</a><a href="/scan">Try it</a></nav>
+          <div className="footer__brand">
+            <a className="mark" href="#top"><span className="mark__icon" aria-hidden="true">$</span>Pay Me Back</a>
+            <p>Getting your money back, one text at a time.</p>
+          </div>
+          <nav aria-label="Footer">
+            <a href="#how">How it works</a>
+            <a href="#nagging">The nagging</a>
+            <a href="/scan">Try it</a>
+            <a href="/signin">Sign in</a>
+          </nav>
         </div>
       </footer>
     </>

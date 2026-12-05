@@ -18,7 +18,7 @@ const IdToken = z.object({
 
 export async function GET(req: Request) {
   const origin = appOrigin(req);
-  // In dev, pass the reason along so the sign-in page can show it (never in production).
+  // pass the reason along so the sign-in page can show it
   const fail = (why: string, detail?: string) => {
     const extra = detail && process.env.NODE_ENV !== "production" ? `&detail=${encodeURIComponent(detail.slice(0, 300))}` : "";
     return NextResponse.redirect(`${origin}/signin?error=${why}${extra}`);
