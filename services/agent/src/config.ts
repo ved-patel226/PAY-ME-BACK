@@ -15,12 +15,8 @@ const Env = z.object({
   MONGODB_URI: z.string().default("mongodb://localhost:27017"),
   MONGODB_DB: z.string().default("expedition"),
 
-  /** "console" logs messages only (default, safe). "sim" stores them for the simulator site (npm run sim). "whatsapp" really sends them via services/whatsapp. "twilio" sends real SMS. */
-  SEND_MODE: z.enum(["console", "whatsapp", "twilio", "sim"]).default("console"),
-  /** Twilio SMS (SEND_MODE=twilio). TWILIO_FROM is your Twilio number in E.164, e.g. +15551234567. */
-  TWILIO_ACCOUNT_SID: z.string().optional(),
-  TWILIO_AUTH_TOKEN: z.string().optional(),
-  TWILIO_FROM: z.string().optional(),
+  /** "console" logs messages only (default, safe). "sim" stores them for the simulator site (npm run sim). "whatsapp" really sends them via services/whatsapp. */
+  SEND_MODE: z.enum(["console", "whatsapp", "sim"]).default("console"),
   /** The WhatsApp service's local send endpoint (WHATSAPP_SEND_PORT there). */
   WHATSAPP_SEND_URL: z.string().url().default("http://127.0.0.1:3100/send"),
 
@@ -70,7 +66,6 @@ export const config = {
   lm: { ...lm, timeoutMs: env.LMSTUDIO_TIMEOUT_MS },
   mongo: { uri: env.MONGODB_URI, db: env.MONGODB_DB },
   sendMode: env.SEND_MODE,
-  twilio: { sid: env.TWILIO_ACCOUNT_SID, token: env.TWILIO_AUTH_TOKEN, from: env.TWILIO_FROM },
   simModel: env.SIM_MODEL ?? lm.model,
   simReasoning: env.SIM_REASONING,
   whatsappSendUrl: env.WHATSAPP_SEND_URL,
