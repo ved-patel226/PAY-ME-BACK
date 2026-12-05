@@ -3,6 +3,7 @@ node_modules
 dist
 .env
 .env.local
+services/whatsapp/auth/
 *.tsbuildinfo
 next-env.d.ts
 apps/web/public/sw.js
