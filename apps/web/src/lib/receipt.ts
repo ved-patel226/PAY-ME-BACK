@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { anthropic } from "@/lib/anthropic";
 import { config } from "@/lib/config";
 
 export const Receipt = z.object({
@@ -51,26 +50,7 @@ const schema = {
   additionalProperties: false,
 } as const;
 
-async function viaClaude(b64: string, mediaType: ReceiptImageType, signal?: AbortSignal): Promise<Receipt> {
-  const msg = await anthropic.messages.create({
-    model: config.claude.model,
-    max_tokens: config.receipt.maxTokens,
-    tools: [{ name: "record_receipt", description: "Record the receipt contents.", input_schema: schema as never }],
-    tool_choice: { type: "tool", name: "record_receipt" },
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: mediaType, data: b64 } },
-          { type: "text", text: config.receipt.prompt },
-        ],
-      },
-    ],
-  }, { signal });
-  const tu = msg.content.find((b) => b.type === "tool_use");
-  if (!tu || tu.type !== "tool_use") throw new Error("no tool_use in response");
-  return Receipt.parse(tu.input);
-}
+
 
 async function viaLmStudio(b64: string, mediaType: ReceiptImageType, signal?: AbortSignal): Promise<Receipt> {
   const res = await fetch(`${config.lmstudio.url}/chat/completions`, {
@@ -106,7 +86,5 @@ export function extractReceipt(
   mediaType: ReceiptImageType,
   signal?: AbortSignal,
 ): Promise<Receipt> {
-  return config.receipt.provider === "lmstudio"
-    ? viaLmStudio(b64, mediaType, signal)
-    : viaClaude(b64, mediaType, signal);
+  return viaLmStudio(b64, mediaType, signal)
 }

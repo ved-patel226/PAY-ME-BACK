@@ -17,13 +17,6 @@ export interface UploadDoc {
   analysis: unknown;
   created_at: Date;
 }
-export interface SmsMessageDoc {
-  to_number: string;
-  body: string;
-  twilio_sid?: string;
-  status?: string;
-  created_at: Date;
-}
 
 
 export interface ParticipantDoc {

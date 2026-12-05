@@ -9,8 +9,10 @@ const Env = z.object({
   MONGODB_URI: z.string().default("mongodb://localhost:27017"),
   MONGODB_DB: z.string().default("expedition"),
 
-  /** "console" logs messages only (default, safe). "twilio" really sends SMS. */
-  SEND_MODE: z.enum(["console", "twilio"]).default("console"),
+  /** "console" logs messages only (default, safe). "whatsapp" really sends them via services/whatsapp. */
+  SEND_MODE: z.enum(["console", "whatsapp"]).default("console"),
+  /** The WhatsApp service's local send endpoint (WHATSAPP_SEND_PORT there). */
+  WHATSAPP_SEND_URL: z.string().url().default("http://127.0.0.1:3100/send"),
 
   /** Hours after the debt is created at which reminder 1, 2, 3... go out. */
   REMINDER_HOURS: z.string().default("24,36,48"),
@@ -45,6 +47,7 @@ export const config = {
   lm: { url: base.endsWith("/v1") ? base : `${base}/v1`, model: env.LMSTUDIO_MODEL, timeoutMs: env.LMSTUDIO_TIMEOUT_MS },
   mongo: { uri: env.MONGODB_URI, db: env.MONGODB_DB },
   sendMode: env.SEND_MODE,
+  whatsappSendUrl: env.WHATSAPP_SEND_URL,
   reminderHours: env.REMINDER_HOURS.split(",").map((h) => Number(h.trim())).filter((h) => h > 0),
   timeScale: env.TIME_SCALE,
   tickSeconds: env.TICK_SECONDS,

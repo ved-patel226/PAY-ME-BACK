@@ -68,6 +68,21 @@ async function graphPost(path: string, payload: Record<string, string>): Promise
   return data;
 }
 
+/** Meta processes the image asynchronously; publishing before it's FINISHED fails. Waits up to ~20s. */
+async function waitUntilReady(containerId: string) {
+  for (let i = 0; i < 10; i++) {
+    const r = await fetch(`${config.penalty.graphBase}/${containerId}?fields=status_code`, {
+      headers: { Authorization: `Bearer ${config.penalty.igToken}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    const { status_code } = (await r.json().catch(() => ({}))) as { status_code?: string };
+    if (status_code === "FINISHED") return;
+    if (status_code === "ERROR" || status_code === "EXPIRED") throw new Error(`Instagram could not process the photo (${status_code})`);
+    await new Promise((res) => setTimeout(res, 2000));
+  }
+  throw new Error("Instagram took too long to process the photo");
+}
+
 async function permalink(mediaId: string): Promise<string | undefined> {
   try {
     const r = await fetch(`${config.penalty.graphBase}/${mediaId}?fields=permalink`, {
@@ -87,6 +102,7 @@ export async function publishPenalty(code: string, p: ReceiptParticipant, deadli
 
   const imageUrl = await hostPhoto(code, p);
   const container = await graphPost(`${config.penalty.igId}/media`, { image_url: imageUrl, caption: buildCaption(p.ig_username!) });
+  await waitUntilReady(container.id);
   const media = await graphPost(`${config.penalty.igId}/media_publish`, { creation_id: container.id });
   return { mediaId: media.id, url: await permalink(media.id) };
 }

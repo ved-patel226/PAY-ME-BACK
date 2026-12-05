@@ -29,8 +29,8 @@ const tools: ToolDef[] = [
 ];
 
 /**
- * Handle an inbound SMS from a debtor: let the model decide what it means via tools,
- * then send its short reply. Wire this to a Twilio webhook later; for now see the CLI below.
+ * Handle an inbound message from a debtor: let the model decide what it means via tools,
+ * then send its short reply. Wire this to the WhatsApp service later; for now see the CLI below.
  */
 export async function handleInbound(phone: string, text: string) {
   const { debts, messages } = await collections();
@@ -41,7 +41,7 @@ export async function handleInbound(phone: string, text: string) {
 
   await messages.insertOne({ debtId: debt._id, direction: "in", body: text, createdAt: new Date() });
 
-  // Opt-out is a legal requirement for SMS: don't leave it to the model.
+  // Opt-out must always work: don't leave it to the model.
   if (/^\s*(stop|unsubscribe|cancel|end|quit)\s*$/i.test(text)) {
     await debts.updateOne({ _id: debt._id }, { $set: { status: "opted_out" } });
     return console.log(`${debt.personName} opted out`);
@@ -53,7 +53,7 @@ export async function handleInbound(phone: string, text: string) {
   const reply = await runAgent({
     system:
       `You are texting ${debt.personName} on behalf of ${bill.ownerName}, who is owed ${usd(debt.amountCents)}. ` +
-      "Read their message, call the right tool if one applies, then reply in one or two short, polite SMS sentences. " +
+      "Read their message, call the right tool if one applies, then reply in one or two short, polite sentences. " +
       "Never invent amounts; use get_receipt for facts.",
     user: text,
     tools,

@@ -7,6 +7,7 @@ import makeWASocket, {
 } from "@whiskeysockets/baileys";
 import qrcode from "qrcode-terminal";
 import { config } from "dotenv";
+import { createServer } from "node:http";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,6 +21,12 @@ const allowedSenders = new Set(
     .filter(Boolean),
 );
 const processedMessages = new Set<string>();
+/** Local-only endpoint other services (the payment agent) use to send messages. */
+const sendPort = Number(process.env.WHATSAPP_SEND_PORT ?? 3100);
+/** Prefixed to 10-digit numbers typed without a country code. */
+const defaultCountryCode = (process.env.WHATSAPP_DEFAULT_COUNTRY_CODE ?? "1").replace(/\D/g, "");
+/** The live connection; replaced on every reconnect. */
+let current: WASocket | null = null;
 
 const supportedImageTypes: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -178,7 +185,9 @@ async function connectWhatsApp(): Promise<void> {
       qrcode.generate(qr, { small: true });
     }
 
+    if (connection === "close" && current === socket) current = null;
     if (connection === "open") {
+      current = socket;
       console.log(`WhatsApp conectado; ${allowedSenders.size} remitente(s) en la lista permitida.`);
     } else if (connection === "close") {
       const statusCode = (
@@ -207,6 +216,39 @@ async function connectWhatsApp(): Promise<void> {
     }
   });
 }
+
+/** Turn a typed phone number into a WhatsApp chat id, checking the number is on WhatsApp. */
+async function chatIdFor(socket: WASocket, phone: string) {
+  let digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) digits = defaultCountryCode + digits;
+  const [result] = (await socket.onWhatsApp(digits)) ?? [];
+  if (!result?.exists) throw Object.assign(new Error(`${digits} is not on WhatsApp`), { status: 422 });
+  return result.jid;
+}
+
+// POST /send {"to": "+1 555 123 4567", "text": "..."} -> {"id": "..."}. Bound to 127.0.0.1 only.
+createServer(async (req, res) => {
+  const reply = (status: number, body: unknown) => {
+    res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
+  };
+  if (req.method !== "POST" || req.url !== "/send") return reply(404, { error: "not found" });
+  try {
+    let raw = "";
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 20_000) return reply(413, { error: "too large" });
+    }
+    const { to, text } = JSON.parse(raw || "{}") as { to?: unknown; text?: unknown };
+    if (typeof to !== "string" || typeof text !== "string" || !text.trim()) return reply(400, { error: "to and text required" });
+    const socket = current;
+    if (!socket) return reply(503, { error: "WhatsApp is not connected" });
+    const sent = await socket.sendMessage(await chatIdFor(socket, to), { text });
+    reply(200, { id: sent?.key.id ?? null });
+  } catch (error) {
+    const status = (error as { status?: number }).status ?? 500;
+    reply(status, { error: (error as Error).message });
+  }
+}).listen(sendPort, "127.0.0.1", () => console.log(`Envío local en http://127.0.0.1:${sendPort}/send`));
 
 connectWhatsApp().catch((error: unknown) => {
   console.error("Could not start WhatsApp service:", error);

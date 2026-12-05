@@ -25,7 +25,7 @@ export async function writeReminder(debt: DebtDoc, bill: BillDoc, stage: number)
   const receiptUrl = `${config.publicBaseUrl}/r/${bill._id}`;
 
   const system =
-    "You write short SMS payment reminders on behalf of someone who is owed money by a friend. " +
+    "You write short WhatsApp payment reminders on behalf of someone who is owed money by a friend. " +
     "Keep it under 280 characters. No emojis, no hashtags, no quotation marks around the message. " +
     "Never threaten, insult, or mention anything beyond the debt. Output only the message text.";
   const user = [
@@ -45,7 +45,7 @@ export async function writeReminder(debt: DebtDoc, bill: BillDoc, stage: number)
       { role: "system", content: system },
       { role: "user", content: user },
     ]);
-    // Guardrails: model must state the right amount, stay SMS-sized, and include the link.
+    // Guardrails: model must state the right amount, stay short, and include the link.
     if (text.includes(amt) && text.length <= 480) return text.includes(receiptUrl) ? text : `${text} ${receiptUrl}`;
     console.warn(`writer output rejected, using template: ${JSON.stringify(text.slice(0, 80))}`);
   } catch (e) {

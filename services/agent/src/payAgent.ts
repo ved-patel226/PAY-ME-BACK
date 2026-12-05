@@ -7,7 +7,7 @@ import {
   ensurePayIndexes, owedCents, payCollections,
   type AgentDoc, type AgentLogEntry, type AgentParticipant, type PenaltyState, type ReceiptParticipant, type ReceiptRecord,
 } from "./receipts.ts";
-import { sendSms } from "./send.ts";
+import { sendMessage } from "./send.ts";
 import { usd } from "./split.ts";
 
 /**
@@ -70,10 +70,10 @@ async function think(agent: AgentDoc, due: AgentParticipant[], secondsLeft: numb
   const system =
     "You are a payment-reminder agent for a group bill split. Every few seconds you get the list of people who " +
     "haven't paid yet. First think briefly about who to push and how (escalate tone with each reminder, but never " +
-    "insult or threaten anything except what is stated). Then write one SMS per person, under 200 characters, " +
+    "insult or threaten anything except what is stated). Then write one WhatsApp message per person, under 200 characters, " +
     "that states their exact amount. For people with consent=given, say their photo will be posted when the timer " +
     "runs out and include the withdraw link. For everyone else, do not mention any photo. " +
-    'Reply with JSON only: {"thinking": "...", "messages": {"<id>": "<sms>"}}';
+    'Reply with JSON only: {"thinking": "...", "messages": {"<id>": "<message>"}}';
   const user = JSON.stringify({
     place: merchant,
     seconds_left: secondsLeft,
@@ -88,7 +88,7 @@ async function think(agent: AgentDoc, due: AgentParticipant[], secondsLeft: numb
     const messages = new Map(fallback);
     for (const p of due) {
       const m = json.messages?.[p.id];
-      // Guardrails: right amount, SMS-sized, and the photo is only mentioned to people who agreed to it.
+      // Guardrails: right amount, short, and the photo is only mentioned to people who agreed to it.
       if (typeof m !== "string" || !m.includes(usd(p.owed_cents)) || m.length > 320) continue;
       if (p.consent !== "given" && /photo|pic|feet|instagram|post/i.test(m)) continue;
       messages.set(p.id, p.consent === "given" && !m.includes(withdrawUrl) ? `${m} ${withdrawUrl}` : m);
@@ -122,10 +122,10 @@ async function heartbeat(agent: AgentDoc, r: ReceiptRecord, now: Date) {
     const phone = r.participants.find((x) => x.id === p.id)?.phone;
     if (!phone) continue;
     try {
-      await sendSms(phone, p.name, messages.get(p.id)!);
+      await sendMessage(phone, p.name, messages.get(p.id)!);
       sent.push(p.id);
     } catch (e) {
-      await agents.updateOne({ code: agent.code }, { $push: { log: { $each: [log("error", `SMS to ${p.name} failed: ${(e as Error).message}`)], $slice: -50 } } });
+      await agents.updateOne({ code: agent.code }, { $push: { log: { $each: [log("error", `WhatsApp to ${p.name} failed: ${(e as Error).message}`)], $slice: -50 } } });
     }
   }
 
@@ -266,7 +266,7 @@ export async function runPayAgents(now = new Date()) {
 
 // `npm run pay --workspace services/agent` runs the payment agents on their own.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  console.log(`pay agents up: heartbeat ${config.payAgent.heartbeatMs / 1000}s, penalty after ${config.payAgent.penaltyAfterMs / 1000}s, mode=${config.penalty.mode}, sms=${config.sendMode}`);
+  console.log(`pay agents up: heartbeat ${config.payAgent.heartbeatMs / 1000}s, penalty after ${config.payAgent.penaltyAfterMs / 1000}s, mode=${config.penalty.mode}, whatsapp=${config.sendMode}`);
   const stop = () => closeDb().finally(() => process.exit(0));
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
