@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ error: "valid receipt required" }, { status: 400 });
   const existing = body?.existing === "delete" || body?.existing === "keep" ? body.existing : undefined;
 
-  // A host with a live receipt must say what happens to it before starting another.
+  // live receipt must say what happens to it before starting another.
   const col = await receiptsCol();
   const active = await col.find({ host_sub: user.sub, status: "active" }).sort({ created_at: 1 }).toArray();
   if (active.length && !existing) {

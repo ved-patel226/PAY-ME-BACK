@@ -14,6 +14,9 @@ const Env = z.object({
   /** The WhatsApp service's local send endpoint (WHATSAPP_SEND_PORT there). */
   WHATSAPP_SEND_URL: z.string().url().default("http://127.0.0.1:3100/send"),
 
+  /** Optional separate model for texting when SEND_MODE=sim. Defaults to LMSTUDIO_MODEL. */
+  SIM_MODEL: z.string().default("qwen/qwen3.5-9b"),
+
   /** Hours after the debt is created at which reminder 1, 2, 3... go out. */
   REMINDER_HOURS: z.string().default("24,36,48"),
   /** Speeds up time for demos: 60 makes "24h" fire after 24 minutes. */
@@ -50,6 +53,7 @@ export const config = {
   lm: { url: base.endsWith("/v1") ? base : `${base}/v1`, model: env.LMSTUDIO_MODEL, timeoutMs: env.LMSTUDIO_TIMEOUT_MS },
   mongo: { uri: env.MONGODB_URI, db: env.MONGODB_DB },
   sendMode: env.SEND_MODE,
+  simModel: env.SIM_MODEL ?? env.LMSTUDIO_MODEL,
   whatsappSendUrl: env.WHATSAPP_SEND_URL,
   reminderHours: env.REMINDER_HOURS.split(",").map((h) => Number(h.trim())).filter((h) => h > 0),
   timeScale: env.TIME_SCALE,

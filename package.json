@@ -8,7 +8,6 @@
   "scripts": {
     "dev": "./scripts/dev.sh",
     "dev:web": "npm run dev --workspace apps/web",
-    "dev:browser": "npm run dev --workspace services/browser",
     "dev:whatsapp": "npm run dev --workspace services/whatsapp",
     "dev:agent": "npm run dev --workspace services/agent",
     "agent:seed": "npm run seed --workspace services/agent",

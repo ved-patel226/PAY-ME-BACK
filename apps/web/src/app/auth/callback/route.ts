@@ -49,7 +49,7 @@ export async function GET(req: Request) {
     const tokens = await tokenRes.json();
     if (!tokenRes.ok || !tokens.id_token) throw new Error(tokens.error_description ?? tokens.error ?? "token exchange failed");
 
-    // The id_token came straight from Google over TLS in exchange for our secret, so its payload is trusted; we still check iss/aud.
+    // id_token came straight from Google over TLS in exchange for our secret, so its payload is trusted; we still check iss/aud.
     const claims = IdToken.parse(JSON.parse(Buffer.from(String(tokens.id_token).split(".")[1], "base64url").toString()));
     if (claims.aud !== clientId || claims.email_verified === false) throw new Error("bad id_token");
 

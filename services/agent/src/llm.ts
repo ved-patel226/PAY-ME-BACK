@@ -21,13 +21,13 @@ export interface ToolDef {
 const clean = (s: string) => s.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
 
 /** One chat completion against LM Studio's OpenAI-compatible server. */
-export async function chat(messages: Msg[], tools?: ToolDef[], timeoutMs = config.lm.timeoutMs) {
+export async function chat(messages: Msg[], tools?: ToolDef[], timeoutMs = config.lm.timeoutMs, model = config.lm.model) {
   const res = await fetch(`${config.lm.url}/chat/completions`, {
     method: "POST",
     signal: AbortSignal.timeout(timeoutMs),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: config.lm.model,
+      model,
       temperature: 0.7,
       messages,
       ...(tools && {

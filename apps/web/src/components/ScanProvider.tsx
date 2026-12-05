@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { resizeImage } from "@/lib/resize";
 import type { Receipt } from "@/lib/receipt";
 import styles from "./ScanStatus.module.css";
@@ -22,7 +29,8 @@ export const useScan = () => {
   return v;
 };
 
-const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+const usd = (n: number) =>
+  n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 export function ScanProvider({ children }: { children: React.ReactNode }) {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -30,11 +38,14 @@ export function ScanProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  // Cancel the in-flight analysis (and so the LM Studio call) when the user leaves /scan or closes the page.
+  // Cancel the in-flight analysis (and so the LM Studio call) when the user leaves /scan or closes the apge
   useEffect(() => {
     const cancel = () => abortRef.current?.abort();
     window.addEventListener("pagehide", cancel);
-    return () => { window.removeEventListener("pagehide", cancel); cancel(); };
+    return () => {
+      window.removeEventListener("pagehide", cancel);
+      cancel();
+    };
   }, []);
 
   // Back to a clean slate: cancel any scan, forget its result, hide the status bar.
@@ -61,10 +72,18 @@ export function ScanProvider({ children }: { children: React.ReactNode }) {
         const blob = await resizeImage(file);
         const form = new FormData();
         form.append("image", blob, "capture.jpg");
-        const req = fetch("/api/analyze", { method: "POST", body: form, signal: ctrl.signal });
+        const req = fetch("/api/analyze", {
+          method: "POST",
+          body: form,
+          signal: ctrl.signal,
+        });
         const res = await req;
         const data = await res.json().catch(() => null);
-        if (!res.ok || !data || data.error) throw new Error(data?.error ?? `Server error (${res.status}). Check the dev server logs.`);
+        if (!res.ok || !data || data.error)
+          throw new Error(
+            data?.error ??
+              `Server error (${res.status}). Check the dev server logs.`,
+          );
         sessionStorage.setItem("receipt", JSON.stringify(data.receipt));
         setReceipt(data.receipt);
         setPhase("done");
@@ -87,28 +106,34 @@ export function ScanProvider({ children }: { children: React.ReactNode }) {
 export function ScanStatus() {
   const { phase, receipt, error } = useScan();
   return (
-    <>{phase !== "idle" && (
-    <div className={`${styles.bar} ${phase === "error" ? styles.err : ""}`} role="status" aria-live="polite">
-      {phase === "running" && <span>Reading the receipt…</span>}
-      {phase === "done" && receipt && (
-        <>
-          <span>Receipt read:</span>
-          <span>
-            {[receipt.merchant, receipt.total != null && usd(receipt.total)]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-        </>
+    <>
+      {phase !== "idle" && (
+        <div
+          className={`${styles.bar} ${phase === "error" ? styles.err : ""}`}
+          role="status"
+          aria-live="polite"
+        >
+          {phase === "running" && <span>Reading the receipt…</span>}
+          {phase === "done" && receipt && (
+            <>
+              <span>Receipt read:</span>
+              <span>
+                {[receipt.merchant, receipt.total != null && usd(receipt.total)]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </>
+          )}
+          {phase === "error" && (
+            <>
+              <span aria-hidden>!</span>
+              <strong>Couldn't read the receipt</strong>
+              <span>{error}</span>
+              <a href="/scan">Try again</a>
+            </>
+          )}
+        </div>
       )}
-      {phase === "error" && (
-        <>
-          <span aria-hidden>!</span>
-          <strong>Couldn't read the receipt</strong>
-          <span>{error}</span>
-          <a href="/scan">Try again</a>
-        </>
-      )}
-    </div>
-  )}</>
+    </>
   );
 }

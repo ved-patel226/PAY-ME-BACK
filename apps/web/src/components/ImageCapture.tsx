@@ -9,8 +9,10 @@ export function ImageCapture() {
   const { start, reset } = useScan();
   const router = useRouter();
 
-  // Landing on /scan always starts fresh, e.g. after backing out of the people page.
-  useEffect(() => { reset(); }, [reset]);
+  // /scan always starts fresh, e.g. after backing out of the people page.
+  useEffect(() => {
+    reset();
+  }, [reset]);
 
   function onChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -23,7 +25,12 @@ export function ImageCapture() {
   return (
     <label className={styles.picker}>
       Upload receipt
-      <input type="file" accept="image/*" capture="environment" onChange={onChange} />
+      <input
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={onChange}
+      />
     </label>
   );
 }

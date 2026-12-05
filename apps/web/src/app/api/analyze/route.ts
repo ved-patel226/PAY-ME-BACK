@@ -37,7 +37,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: `could not read receipt: ${(e as Error).message}` }, { status: 422 });
     }
 
-    // Persistence is best-effort so scanning still works if Mongo is down.
+    // best-effort so scanning still works if Mongo is down.
     let stored = false;
     try {
       await (await getDb()).collection<UploadDoc>("uploads").insertOne({ analysis: receipt, created_at: new Date() });

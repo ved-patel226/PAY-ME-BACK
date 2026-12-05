@@ -3,7 +3,6 @@ PAY ME BACK
 ## Stack
 
 - `apps/web` — Next.js + TypeScript PWA (serwist), API routes for Claude vision, MongoDB
-- `services/browser` — local Hono + Playwright service (binds to 127.0.0.1)
 - `services/whatsapp` — Baileys listener for receipt photos (forwards them to the receipt analysis API), plus a local `POST /send` the agent uses to message people
 - `services/agent` — payment reminders and the payment agent; sends over WhatsApp
 - `docker-compose.yml` — local MongoDB (collections are created on first write)
@@ -15,7 +14,6 @@ cp .env.example apps/web/.env.local
 npm install
 npm run db:up && npm run db:migrate
 npm run dev
-npm run dev:browser
 npm run dev:whatsapp
 ```
 
@@ -26,7 +24,6 @@ The WhatsApp service uses the unofficial Baileys library and requires Node.js 20
 ## Stack
 
 - `apps/web` — Next.js + TypeScript PWA (serwist), API routes for Claude vision, MongoDB
-- `services/browser` — local Hono + Playwright service (binds to 127.0.0.1)
 - `services/whatsapp` — Baileys listener for receipt photos (forwards them to the receipt analysis API), plus a local `POST /send` the agent uses to message people
 - `services/agent` — payment reminders and the payment agent; sends over WhatsApp
 - `docker-compose.yml` — local MongoDB (collections are created on first write)
@@ -38,7 +35,6 @@ cp .env.example apps/web/.env.local
 npm install
 npm run db:up && npm run db:migrate
 npm run dev
-npm run dev:browser
 npm run dev:whatsapp
 ```
 
