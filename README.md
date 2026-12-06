@@ -1,8 +1,6 @@
-PAY ME BACK
+# PAY ME BACK
 
 Ever been the one paying for the group dinner? Your friends don't pay? Put their feet on instagram!
-
-
 
 ## Design
 
