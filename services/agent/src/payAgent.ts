@@ -88,6 +88,24 @@ async function think(agent: AgentDoc, due: AgentParticipant[], secondsLeft: numb
   return { thinking: `Wrote each nudge with ${config.simModel}.`, messages };
 }
 
+/** Message one participant on the configured channel (Instagram DM or sim). Returns false if they can't be reached. */
+async function deliver(rp: ReceiptParticipant | undefined, name: string, text: string): Promise<boolean> {
+  if (config.sendMode === "instagram") {
+    if (!rp?.ig_username) return false;
+    const igsid = await instagramRecipient(rp.ig_username);
+    await sendInstagramMessage(igsid, text);
+    await recordOutgoing(igsid, rp.ig_username, text).catch(() => {});
+    return true;
+  }
+  if (!rp?.phone) return false;
+  await sendMessage(rp.phone, name, text);
+  return true;
+}
+
+function postedMessage(name: string, host: string, amount: string, url?: string) {
+  return `times up ${name.toLowerCase()} 📸 ur pic is on insta now${url ? `: ${url}` : ""}. still owe ${host} ${amount} fr`;
+}
+
 async function heartbeat(agent: AgentDoc, r: ReceiptRecord, now: Date) {
   const { agents } = await payCollections();
   const due = agent.participants.filter((p) => !p.paid && p.penalty === "waiting");
@@ -105,19 +123,11 @@ async function heartbeat(agent: AgentDoc, r: ReceiptRecord, now: Date) {
   await agents.updateOne({ code: agent.code }, { $set: { thinking, activity: "sending" } });
 
   const sent: string[] = [];
-  const channel = config.sendMode === "instagram" ? "Instagram" : "WhatsApp";
+  const channel = config.sendMode === "instagram" ? "Instagram" : "Text";
   for (const p of due) {
     const rp = r.participants.find((x) => x.id === p.id);
     try {
-      if (config.sendMode === "instagram") {
-        if (!rp?.ig_username) continue;
-        const igsid = await instagramRecipient(rp.ig_username);
-        await sendInstagramMessage(igsid, messages.get(p.id)!);
-        await recordOutgoing(igsid, rp.ig_username.trim().replace(/^@/, "").toLowerCase(), messages.get(p.id)!).catch(() => {});
-      } else {
-        if (!rp?.phone) continue;
-        await sendMessage(rp.phone, p.name, messages.get(p.id)!);
-      }
+      if (!(await deliver(rp, p.name, messages.get(p.id)!))) continue;
       sent.push(p.id);
     } catch (e) {
       await agents.updateOne({ code: agent.code }, { $push: { log: { $each: [log("error", `${channel} to ${p.name} failed: ${(e as Error).message}`)], $slice: -50 } } });
@@ -177,6 +187,16 @@ async function penalize(agent: AgentDoc, r: ReceiptRecord, now: Date) {
       const { mediaId, url } = await publishPenalty(agent.code, p, agent.deadline_at);
       await receipts.updateOne({ code: agent.code, "participants.id": p.id }, { $set: { "participants.$.published_media_id": mediaId } });
       await setState("posted", `Posted to Instagram (media ${mediaId}).`, url ? { "participants.$.post_url": url } : {});
+      // Tell them it's up, on the same channel as the nudges.
+      const channel = config.sendMode === "instagram" ? "Instagram" : "Text";
+      try {
+        const text = postedMessage(ap.name, agent.host_name ?? "the host", usd(ap.owed_cents), url);
+        if (await deliver(p, ap.name, text)) {
+          await agents.updateOne({ code: agent.code }, { $push: { log: { $each: [log("penalty", `Told ${ap.name} their photo is up.`)], $slice: -50 } } });
+        }
+      } catch (e) {
+        await agents.updateOne({ code: agent.code }, { $push: { log: { $each: [log("error", `${channel} to ${ap.name} (post notice) failed: ${(e as Error).message}`)], $slice: -50 } } });
+      }
     } catch (e) {
       await setState("failed", (e as Error).message.slice(0, 300), {}, "error");
     }
@@ -274,7 +294,7 @@ export async function runPayAgents(now = new Date()) {
 
 // `npm run pay --workspace services/agent` runs the payment agents on their own.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  console.log(`pay agents up: heartbeat ${config.payAgent.heartbeatMs / 1000}s x${config.payAgent.intervals} after first, penalty after ${config.payAgent.penaltyAfterMs / 1000}s, mode=${config.penalty.mode}, whatsapp=${config.sendMode}`);
+  console.log(`pay agents up: heartbeat ${config.payAgent.heartbeatMs / 1000}s x${config.payAgent.intervals} after first, penalty after ${config.payAgent.penaltyAfterMs / 1000}s, mode=${config.penalty.mode}, send=${config.sendMode}`);
   const stop = () => closeDb().finally(() => process.exit(0));
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);

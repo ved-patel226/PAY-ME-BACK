@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import type { FeetResult } from "@/lib/feet";
 import type { Receipt } from "@/lib/receipt";
 import { decodable, resizeImage } from "@/lib/resize";
+import { IG_HANDLE } from "@/lib/social";
 import styles from "../../scan/people/People.module.css";
 
-/** The account that sends reminders. Instagram only lets it message people who DMed it first. */
-const IG_HANDLE = process.env.NEXT_PUBLIC_IG_HANDLE ?? "paymeback0";
+// The account that sends reminders. Instagram only lets it message people who DMed it first.
 
 const usd = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -18,6 +18,7 @@ export function JoinClient({ code }: { code: string }) {
   const [name, setName] = useState("");
   const [image, setImage] = useState<string | null>(null);
   const [thumb, setThumb] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
   /** The feet check on the picked photo: what the detector found, and a token proving it passed. */
   const [feet, setFeet] = useState<
     | { status: "checking" }
@@ -222,13 +223,35 @@ export function JoinClient({ code }: { code: string }) {
         </label>
         <label>
           Feet photo
-          <input
-            type="file"
-            accept="image/*"
-            capture="environment"
-            required
-            onChange={(e) => pickPhoto(e.target.files?.[0])}
-          />
+          <span className={styles.file}>
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              required
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                setFileName(f?.name ?? null);
+                pickPhoto(f);
+              }}
+            />
+            <span className={styles.fileBtn} aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18">
+                <path
+                  d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.2-1.8h5.4L15.9 6h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+                <circle cx="12" cy="12.5" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              </svg>
+              {fileName ? "Change" : "Choose photo"}
+            </span>
+            <span className={styles.fileName} aria-hidden="true">
+              {fileName ?? "No photo yet"}
+            </span>
+          </span>
         </label>
         {image && <FeetPreview image={image} feet={feet} />}
         <label>

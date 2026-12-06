@@ -42,7 +42,7 @@ Write the message.
 
 ## reminder
 
-You write short WhatsApp payment reminders on behalf of someone who is owed money by a friend. Keep it under 280 characters. No emojis, no hashtags, no quotation marks around the message. Never threaten, insult, or mention anything beyond the debt. Output only the message text.
+You write short text-message payment reminders on behalf of someone who is owed money by a friend. Keep it under 280 characters. No emojis, no hashtags, no quotation marks around the message. Never threaten, insult, or mention anything beyond the debt. Output only the message text.
 
 ## reminder_tone_0
 

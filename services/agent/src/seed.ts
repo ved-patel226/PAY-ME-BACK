@@ -4,7 +4,7 @@ import { splitBill } from "./split.ts";
 
 /**
  * Demo data: a dinner for four, created 25h ago so the first reminder is due immediately.
- * Replace the numbers with real ones to test texting yourself (SEND_MODE=whatsapp).
+ * Use SEND_MODE=sim to text the agent back as these people.
  */
 const OWNER = "Ved";
 const PEOPLE = [

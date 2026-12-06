@@ -15,8 +15,7 @@ const Env = z.object({
   MONGODB_DB: z.string().default("expedition"),
 
   /** "instagram" DMs receipt participants by their ig_username (they must have DMed the account in the last 24h). */
-  SEND_MODE: z.enum(["console", "whatsapp", "instagram", "sim"]).default("console"),
-  WHATSAPP_SEND_URL: z.string().url().default("http://127.0.0.1:3100/send"),
+  SEND_MODE: z.enum(["console", "instagram", "sim"]).default("console"),
 
   SIM_MODEL: z.string().optional(),
   SIM_REASONING: z.preprocess((v) => (typeof v === "string" ? v.trim().toLowerCase() : v), z.enum(["none", "low", "medium", "high"]).default("none")),
@@ -55,7 +54,6 @@ export const config = {
   sendMode: env.SEND_MODE,
   simModel: env.SIM_MODEL ?? lm.model,
   simReasoning: env.SIM_REASONING,
-  whatsappSendUrl: env.WHATSAPP_SEND_URL,
   instagram: { pageId: env.IG_MESSAGING_PAGE_ID || env.IG_ID, token: env.IG_MESSAGING_TOKEN, graphBase: env.GRAPH_BASE.replace(/\/+$/, "") },
   reminderHours: env.REMINDER_HOURS.split(",").map((h) => Number(h.trim())).filter((h) => h > 0),
   timeScale: env.TIME_SCALE,

@@ -12,6 +12,7 @@
     "@huggingface/transformers": "^4.3.2",
     "@serwist/next": "^9.0.0",
     "heic-to": "^1.6.7",
+    "lenis": "^1.3.30",
     "mongodb": "^7.10.0",
     "motion": "^15.0.1",
     "next": "^15.0.0",

@@ -27,13 +27,13 @@
   --color-focus: #0f9f5c;
   --color-bubble: #1f8bff;      /* message blue */
 
-  --font-display: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-outlier: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: "IBM Plex Mono", ui-monospace, monospace;
 
   --radius-sm: 2px; --radius-card: 4px; --radius-lg: 4px; --radius-pill: 4px;
   --rule-hair: 1px; --rule-bar: 1px; --rule-box: 1px;
   --shadow-card: none;
   --shadow-float: none;
-  --tracking-display: -0.035em; --display-weight: 700;
+  --tracking-display: -0.02em; --display-weight: 700;
 }

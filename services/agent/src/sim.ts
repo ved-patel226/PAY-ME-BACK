@@ -6,7 +6,7 @@ import { payCollections, owedCents } from "./receipts.ts";
 import { simMessages } from "./send.ts";
 
 /**
- * Twilio/WhatsApp simulator. Run the agent with SEND_MODE=sim, then open http://localhost:3200:
+ * Text-message simulator. Run the agent with SEND_MODE=sim, then open http://localhost:3200:
  * pick a participant, read what the agent texted them, and text it back.
  */
 const PORT = Number(process.env.SIM_PORT ?? 3200);

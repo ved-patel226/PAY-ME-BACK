@@ -20,7 +20,6 @@ export default function People() {
         </div>
       </header>
       <main className="container scan">
-        {/* <p className="eyebrow"><span className="eyebrow__dot" /> Step 2 of 2</p> */}
         <h1>Send the link</h1>
         <p className="lead">
           Send this link to everyone at the table. They add their own name,

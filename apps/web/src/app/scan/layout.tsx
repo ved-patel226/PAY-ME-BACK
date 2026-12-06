@@ -11,7 +11,6 @@ export default async function ScanLayout({
   if (!(await getUser())) redirect("/signin");
   return (
     <ScanProvider>
-      <div className="app-bg" aria-hidden="true" />
       {children}
     </ScanProvider>
   );

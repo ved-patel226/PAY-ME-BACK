@@ -18,7 +18,6 @@ export default function Scan() {
         </div>
       </header>
       <main className="container scan">
-        {/* <p className="eyebrow"><span className="eyebrow__dot" /> Step 1 of 2</p> */}
         <h1>Scan a receipt</h1>
         <p className="lead">Take a photo at the table. We read every line.</p>
         <ScanClient />

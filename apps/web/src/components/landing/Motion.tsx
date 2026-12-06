@@ -6,8 +6,6 @@ import {
   useReducedMotion,
 } from "motion/react";
 
-const EASE = [0.16, 1, 0.3, 1] as const;
-
 export function Reveal({
   children,
   className,
@@ -15,18 +13,7 @@ export function Reveal({
   children: ReactNode;
   className?: string;
 }) {
-  const reduce = useReducedMotion();
-  return (
-    <motion.div
-      className={className}
-      initial={reduce ? false : { opacity: 0 }}
-      whileInView={{ opacity: 1 }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.4, ease: EASE }}
-    >
-      {children}
-    </motion.div>
-  );
+  return <div className={className}>{children}</div>;
 }
 
 type Msg = {
@@ -38,22 +25,22 @@ type Msg = {
 const THREAD: Msg[] = [
   {
     day: "Monday 9:00 AM",
-    text: "Hey Alex 👋 you owe Sam $68.98 for dinner at Luigi's.",
+    text: "hey alex, sam says you owe $68.98 for luigi's on friday",
     tone: "owes",
   },
   { day: "", text: "lol yeah will do tonight", tone: "reply" },
   {
     day: "Monday 8:30 PM",
-    text: "It's tonight. Still waiting on that $68.98.",
+    text: "it is now tonight",
     tone: "owes",
   },
   {
     day: "Tuesday 7:12 AM",
-    text: "Last chance before that insta post 👀",
+    text: "we have a camera roll and an instagram account. your call",
     tone: "late",
   },
   { day: "Tuesday 7:13 AM", text: "ok ok sent it on venmo", tone: "reply" },
-  { day: "", text: "Sam confirmed. We're cool right?", tone: "paid" },
+  { day: "", text: "sam says it came through. pleasure doing business", tone: "paid" },
 ];
 
 export function NagThread() {
@@ -112,14 +99,14 @@ export function InstaCard() {
           <strong>paymeback0</strong>
         </div>
         <div className="insta__photo">
-          <img src="/insta.jpg" alt="Sneakers up on a table in a coworking space" width={900} height={900} draggable={false} />
+          <img src="/insta.jpg" alt="Someone\u2019s feet up on a table" width={900} height={900} draggable={false} />
           <span className="insta__caption-overlay">
             i did this to myself for $68.98
           </span>
         </div>
         <figcaption>
-          <strong>paymeback0</strong> just a reminder that{" "}
-          <span className="insta__mention">@Sam</span> is broke. #paymeback #accountability
+          <strong>paymeback0</strong> these belong to alex, who owes{" "}
+          <span className="insta__mention">@sam</span> $68.98. post comes down when the money goes up
         </figcaption>
       </figure>
     </div>

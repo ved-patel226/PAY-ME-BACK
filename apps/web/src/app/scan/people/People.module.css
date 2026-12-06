@@ -8,6 +8,13 @@
 .person input { max-width: 100%; min-width: 0; box-sizing: border-box; }
 .person input:not([type="checkbox"]) { min-height: 50px; padding: 0 var(--space-md); border: 1px solid var(--color-rule); border-radius: var(--radius-sm); background: var(--color-paper); font: inherit; color: var(--color-ink); }
 .person input:not([type="checkbox"]):focus-visible { outline: 3px solid color-mix(in oklab, var(--color-focus) 40%, transparent); outline-offset: 0; border-color: var(--color-focus); }
+/* file picker: the real input stays focusable but invisible; the styled row stands in for it */
+.file { position: relative; display: flex; align-items: center; gap: var(--space-sm); min-width: 0; min-height: 50px; padding: 6px var(--space-md) 6px 6px; border: 1px dashed var(--color-rule); border-radius: var(--radius-sm); background: var(--color-paper); cursor: pointer; transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.file:hover { border-color: var(--color-ink); }
+.person .file input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.file:has(input:focus-visible) { outline: 3px solid color-mix(in oklab, var(--color-focus) 40%, transparent); border-color: var(--color-focus); }
+.fileBtn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: var(--radius-sm); background: var(--color-ink); color: var(--color-paper-3); font: 600 var(--text-sm)/1 var(--font-body); }
+.fileName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); font-weight: 400; font-size: var(--text-sm); }
 .person input[readonly] { font-family: var(--font-outlier); font-size: var(--text-sm); }
 .ate { display: grid; gap: var(--space-xs); font-weight: 600; }
 .item { display: flex !important; align-items: center; gap: var(--space-xs); font-weight: 500 !important; min-height: 36px; overflow-wrap: anywhere; }
@@ -27,4 +34,4 @@
 .kick { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--color-rule); border-radius: 50%; background: transparent; color: var(--color-muted); cursor: pointer; transition: color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
 .kick:hover { color: var(--color-accent-2-deep); border-color: var(--color-accent-2); background: color-mix(in oklab, var(--color-accent-2) 8%, #fff); }
 .kick:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .add, .submit, .kick { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .add, .submit, .kick, .file { transition: none; } }

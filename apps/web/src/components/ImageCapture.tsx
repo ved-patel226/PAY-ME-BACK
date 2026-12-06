@@ -27,10 +27,10 @@ export function ImageCapture() {
       {/* <span className={styles.art} aria-hidden="true">
         eslint-disable-next-line @next/next/no-img-element
         <img
-          src="/receipt.png"
+          src="/ticket.svg"
           alt=""
-          width={433}
-          height={1083}
+          width={332}
+          height={511}
           draggable={false}
         />
         <span className={styles.scanline} />

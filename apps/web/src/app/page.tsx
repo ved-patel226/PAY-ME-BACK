@@ -1,6 +1,8 @@
 import { Hero } from "@/components/landing/Hero";
 import { HowReceipt } from "@/components/landing/HowReceipt";
+import { ReceiptFlight } from "@/components/landing/ReceiptFlight";
 import { InstaCard, NagThread, Reveal } from "@/components/landing/Motion";
+import { GITHUB_URL, IG_HANDLE, IG_URL } from "@/lib/social";
 
 export default function Home() {
   return (
@@ -28,6 +30,9 @@ export default function Home() {
         </div>
       </header>
 
+      {/* The one visible receipt: travels from the hero into "How it works". Before <main> so hero bubbles stay on top. */}
+      <ReceiptFlight />
+
       <main id="top">
         <Hero />
 
@@ -48,18 +53,11 @@ export default function Home() {
         >
           <div className="container split">
             <Reveal className="split__copy">
-              <h2 id="nag-h">We nag so you don&rsquo;t have&nbsp;to.</h2>
+              <h2 id="nag-h">We do the nagging.</h2>
               <p className="lead">
-                Friendly at first. Then less friendly. Reminders escalate on a
-                schedule until the money shows up.
+                The first message is polite. They get worse on a schedule, and
+                they stop the day the money shows up.
               </p>
-              <ul className="ticks">
-                <li>Reminders arrive as Instagram DMs, written by AI</li>
-                <li>
-                  They reply &ldquo;sent it on Venmo&rdquo; and we back off
-                </li>
-                <li>You confirm, and the chasing stops</li>
-              </ul>
             </Reveal>
             <NagThread />
           </div>
@@ -102,7 +100,7 @@ export default function Home() {
       </main>
 
       <footer className="footer">
-        <div className="container">
+        <div className="container footer__top">
           <div className="footer__brand">
             <a className="mark" href="#top">
               <img
@@ -114,19 +112,28 @@ export default function Home() {
               />
               Pay Me Back
             </a>
-            <p>Lost your money? We found it</p>
           </div>
           <nav aria-label="Footer">
             <a href="#how">How it works</a>
             <a href="#nagging">The nagging</a>
+            <a href="#insta">Escalation</a>
             <a href="/scan">Start</a>
             <a href="/signin">Sign in</a>
-            <a
-              className="footer__gh"
-              href="https://github.com/ved-patel226/PAY-ME-BACK"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+          </nav>
+        </div>
+
+        <div className="container footer__bottom">
+          <p className="footer__legal">&copy; {new Date().getFullYear()} Pay Me Back</p>
+          <nav className="footer__social" aria-label="Social">
+            <a href={IG_URL} target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" strokeWidth="2" />
+                <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="2" />
+                <circle cx="17.3" cy="6.7" r="1.2" fill="currentColor" />
+              </svg>
+              @{IG_HANDLE}
+            </a>
+            <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
                 <path
                   fill="currentColor"
