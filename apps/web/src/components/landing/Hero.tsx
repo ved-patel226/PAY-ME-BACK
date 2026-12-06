@@ -13,8 +13,8 @@ export function Hero() {
       <div className="container hero__copy">
         <h1>They never pay you&nbsp;back.</h1>
         <p className="lead">
-          Snap the receipt and tag who ate what. We DM everyone on Instagram
-          until they pay, so you never have to bring it up.
+          Snap the receipt and tag who ate what. We slide into everyone's DMs
+          until they pay, and we have their feet pics ready if they don't.
         </p>
         <div className="actions">
           <a className="btn btn--primary btn--lg" href="/scan">

@@ -7,17 +7,17 @@ const STEPS = [
   {
     when: "At the table",
     title: "Snap the receipt.",
-    body: "One photo before the card machine comes round. We read every line, plus tax and tip, so nobody squints at it later.",
+    body: "That friend who 'forgot their wallet' now has a line-by-line receipt with their name on it.",
   },
   {
     when: "On the way out",
     title: "Tag who ate what.",
-    body: "Tap a line, tap a name. Shared plates, tax and tip get split evenly between everyone on them.",
+    body: "A multiple choice: what did you eat? If you tick the same item as someone else, it's split evenly.",
   },
   {
     when: "All next week",
     title: "Walk away.",
-    body: "Everyone is told what they owe, then reminded until they pay. You never send the awkward text.",
+    body: "Everyone is told what they owe, then reminded until they pay.",
   },
 ];
 
