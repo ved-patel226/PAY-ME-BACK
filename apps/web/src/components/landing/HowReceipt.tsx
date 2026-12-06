@@ -43,6 +43,13 @@ export function HowReceipt() {
   const static_ = narrow || !!reduce;
   const step = static_ ? 2 : active;
 
+  // From "Tag who ate what" on, the flying receipt (ReceiptFlight) swipes in its highlighter name tags.
+  const tagged = !static_ && step >= 1;
+  useEffect(() => {
+    document.documentElement.classList.toggle("receipt-tagged", tagged);
+    return () => document.documentElement.classList.remove("receipt-tagged");
+  }, [tagged]);
+
   return (
     <div className={`how${static_ ? " how--static" : ""}`}>
       <div className="how__steps">

@@ -22,6 +22,21 @@ import "lenis/dist/lenis.css";
  * renders nothing: the hero receipt is the only one and the second copy is hidden.
  */
 const RATIO = 511 / 332; // ticket.svg height / width
+/**
+ * Where underlinedTicket.svg differs from ticket.svg: one highlighter name per line (Ander, Asier, Ander, Ben,
+ * Timo), as [top, bottom, left, right] in SVG units (332 x 511). Found by diffing the two images' pixels.
+ * Each band is swiped in from the left when "Tag who ate what" is the active step (html.receipt-tagged).
+ */
+const TAGS: [number, number, number, number][] = [
+  [107, 120, 215, 276],
+  [131, 145, 204, 266],
+  [157, 170, 205, 270],
+  [183, 199, 222, 263],
+  [209, 224, 193, 258],
+];
+const PAD = 3;
+const pctY = (v: number) => `${(v / 511) * 100}%`;
+const pctX = (v: number) => `${(v / 332) * 100}%`;
 const HOW_ROTATE = 1.5; // resting tilt in how-it-works, matches .slip-wrap
 const HOW_SHADOW = 0.12; // matches .slip-wrap's drop-shadow alpha
 const SWING = -6; // extra degrees of tilt at mid-flight
@@ -148,6 +163,25 @@ export function ReceiptFlight() {
     <div ref={ref} className={`receipt-flight${ready ? " is-ready" : ""}`} aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/ticket.svg" alt="" width={332} height={511} draggable={false} />
+      {TAGS.map(([y0, y1, x0, x1], i) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={i}
+          className="receipt-flight__tag"
+          src="/underlinedTicket.svg"
+          alt=""
+          draggable={false}
+          style={
+            {
+              "--t": pctY(y0 - PAD),
+              "--b": pctY(511 - y1 - PAD),
+              "--l": pctX(x0 - PAD),
+              "--r": pctX(332 - x1 - PAD),
+              "--i": i,
+            } as React.CSSProperties
+          }
+        />
+      ))}
     </div>
   );
 }

@@ -3,6 +3,18 @@ PAY ME BACK
 Ever been the one paying for the group dinner? Your friends don't pay? Put their feet on instagram!
 
 
+
+## Design
+
+[View the Figma design](https://www.figma.com/design/M7EAbWXTqtStiKuYnIAlfi/Pay-Me-back?m=auto&t=B1sCrhm6aLc6kvOB-1)
+
+## The flow:
+
+1. Take a picture of the reciept
+2. Get the onboarding link to send your friends
+3. Your friends complete onboarding (their instagram account, and uploading the feet picture)
+4. Begin
+
 ## Stack
 
 - `apps/web`: Next.js + TypeScript PWA (serwist), API routes for Claude vision, MongoDB

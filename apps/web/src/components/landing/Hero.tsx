@@ -16,14 +16,6 @@ export function Hero() {
           Snap the receipt and tag who ate what. We slide into everyone's DMs
           until they pay, and we have their feet pics ready if they don't.
         </p>
-        <div className="actions">
-          <a className="btn btn--primary btn--lg" href="/scan">
-            Split a receipt
-          </a>
-          <a className="btn btn--ghost btn--lg" href="#nagging">
-            See the nagging
-          </a>
-        </div>
       </div>
 
       <div className="stage">
@@ -53,9 +45,7 @@ export function Hero() {
             />
           </div>
           <div className="float float--2" aria-hidden="true">
-            <div className="pill pill--paid">
-              <Check /> Jo paid $34.98
-            </div>
+            <p className="paid-card">Johnny paid 34 dollars</p>
           </div>
           <div className="float float--3" aria-hidden="true">
             <Bubble
@@ -111,20 +101,5 @@ function Bubble({
       </span>
       <p>&ldquo;{text}&rdquo;</p>
     </div>
-  );
-}
-
-function Check() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-      <path
-        d="M2.5 7.5l3 3 6-7"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }

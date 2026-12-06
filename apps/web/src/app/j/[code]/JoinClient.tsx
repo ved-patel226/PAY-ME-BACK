@@ -12,6 +12,19 @@ import styles from "../../scan/people/People.module.css";
 const usd = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
+/** Highlighter colors for the other people's tags. Green is reserved for your own picks. */
+const TAG_COLORS = ["#ff9ec4", "#ffe27a", "#9fd0ff", "#ffb88a", "#d3b6ff", "#8fe3da"];
+const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => Array.from(w)[0]?.toUpperCase() ?? "")
+    .join("");
+
+/** What the page needs to know about someone who already joined (no photos, no handles). */
+type Joined = { id: string; name: string; items: number[] };
+
 export function JoinClient({ code }: { code: string }) {
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -28,6 +41,7 @@ export function JoinClient({ code }: { code: string }) {
   >(null);
   const pickId = useRef(0);
   const [items, setItems] = useState<number[]>([]);
+  const [joined, setJoined] = useState<Joined[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -79,13 +93,37 @@ export function JoinClient({ code }: { code: string }) {
   }
 
   useEffect(() => {
-    fetch(`/api/sessions/${code}`)
+    fetch(`/api/sessions/${code}?lite=1`)
       .then(async (r) => {
         const d = await r.json();
         if (!r.ok) throw new Error(d.error ?? "Couldn't load this split.");
         setReceipt(d.receipt);
+        setJoined(d.participants ?? []);
       })
       .catch((e) => setLoadError(e.message));
+  }, [code]);
+
+  // Reopening the link in the browser you joined from: show your saved picks instead of an empty list.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current || !me) return;
+    const mine = joined.find((p) => p.id === me.id);
+    if (!mine) return;
+    prefilled.current = true;
+    setItems(mine.items);
+  }, [me, joined]);
+
+  // Keep everyone's picks fresh while the page is open and visible.
+  useEffect(() => {
+    const tick = () => {
+      if (document.hidden) return;
+      fetch(`/api/sessions/${code}?lite=1`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d && setJoined(d.participants ?? []))
+        .catch(() => {});
+    };
+    const t = setInterval(tick, 5000);
+    return () => clearInterval(t);
   }, [code]);
 
   async function pickPhoto(file: File | undefined) {
@@ -279,16 +317,44 @@ export function JoinClient({ code }: { code: string }) {
 
         <div className={styles.ate}>
           <span>What you ate</span>
-          {receipt.items.map((item, n) => (
-            <label key={n} className={styles.item}>
-              <input
-                type="checkbox"
-                checked={items.includes(n)}
-                onChange={() => toggle(n)}
-              />
-              {item.name} <span>{usd(item.price)}</span>
-            </label>
-          ))}
+          {receipt.items.map((item, n) => {
+            // Colors follow join order, so a person keeps their color on every row.
+            const others = joined
+              .map((p, i) => ({ ...p, color: TAG_COLORS[i % TAG_COLORS.length] }))
+              .filter((p) => p.id !== me?.id && p.items.includes(n));
+            const eaters = others.length + (items.includes(n) ? 1 : 0);
+            return (
+              <div key={n} className={styles.itemWrap}>
+                <label className={styles.item}>
+                  <input
+                    type="checkbox"
+                    checked={items.includes(n)}
+                    onChange={() => toggle(n)}
+                  />
+                  {item.name} <span>{usd(item.price)}</span>
+                </label>
+                <div className={styles.claims} aria-live="polite">
+                  {others.map((p) => (
+                    <b
+                      key={p.id}
+                      className={styles.tag}
+                      style={{ background: p.color }}
+                      title={p.name}
+                      aria-label={p.name}
+                    >
+                      {initials(p.name)}
+                    </b>
+                  ))}
+                  {eaters === 0 && <em className={styles.nobody}>nobody yet</em>}
+                  {eaters > 1 && (
+                    <em className={styles.split}>
+                      shared ×{eaters} · {usd(item.price / eaters)} each
+                    </em>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </fieldset>
       {error && <p role="alert">{error}</p>}
