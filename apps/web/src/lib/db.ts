@@ -26,8 +26,10 @@ export interface ParticipantDoc {
   phone?: string;
   /** Secret given to the participant's browser at join time; proves it's them when withdrawing consent. */
   withdraw_token?: string;
-  /** Small JPEG data URL (client-resized), required feet photo. */
+  /** JPEG data URL (client-resized, up to 1440px), required feet photo. This is what gets posted. */
   image?: string;
+  /** 256px copy of `image` for the pages. Missing on older entries. */
+  thumb?: string;
   /** Indexes into the receipt's items. */
   items: number[];
   joined_at: Date;

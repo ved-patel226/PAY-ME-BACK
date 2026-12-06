@@ -1,4 +1,4 @@
-import { decideReply, findParticipant, HISTORY_LIMIT, type ChatStatus } from "./converse.ts";
+import { contextStart, decideReply, findParticipant, HISTORY_LIMIT, type ChatStatus } from "./converse.ts";
 import { getDb } from "./db.ts";
 import { sendInstagramMessage } from "./instagram.ts";
 
@@ -34,7 +34,8 @@ async function answerNext(igsid: string) {
     return true;
   }
   const state = await igState();
-  const upTo = { igsid, at: { $lte: msg.at } };
+  // Only this run's chat: nothing from before the agent was started.
+  const upTo = { igsid, at: { $gte: await contextStart(), $lte: msg.at } };
   const reply = await decideReply(msg.text, {
     found,
     label: found.p.name,

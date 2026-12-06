@@ -1,4 +1,5 @@
 import { config } from "./config.ts";
+import { markAgentStart } from "./converse.ts";
 import { runInstagramReplies } from "./igReply.ts";
 import { runPayAgents } from "./payAgent.ts";
 import { runTick } from "./tick.ts";
@@ -9,6 +10,8 @@ console.log(
 console.log(
   `pay agents: heartbeat ${config.payAgent.heartbeatMs / 1000}s x${config.payAgent.intervals} after first, penalty after ${config.payAgent.penaltyAfterMs / 1000}s, instagram=${config.penalty.mode}`,
 );
+
+await markAgentStart();
 
 let running = false;
 async function loop() {

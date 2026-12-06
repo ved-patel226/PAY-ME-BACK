@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { FeetResult } from "@/lib/feet";
 import type { Receipt } from "@/lib/receipt";
-import { resizeImage } from "@/lib/resize";
+import { decodable, resizeImage } from "@/lib/resize";
 import styles from "../../scan/people/People.module.css";
 
 /** The account that sends reminders. Instagram only lets it message people who DMed it first. */
@@ -16,6 +17,15 @@ export function JoinClient({ code }: { code: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [image, setImage] = useState<string | null>(null);
+  const [thumb, setThumb] = useState<string | null>(null);
+  /** The feet check on the picked photo: what the detector found, and a token proving it passed. */
+  const [feet, setFeet] = useState<
+    | { status: "checking" }
+    | { status: "done"; result: FeetResult; token?: string }
+    | { status: "error"; message: string }
+    | null
+  >(null);
+  const pickId = useRef(0);
   const [items, setItems] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,24 +89,67 @@ export function JoinClient({ code }: { code: string }) {
 
   async function pickPhoto(file: File | undefined) {
     if (!file) return;
+    const id = ++pickId.current;
+    setError(null);
+    setFeet({ status: "checking" });
+    let fullUrl: string;
     try {
-      const blob = await resizeImage(file, 256, 0.8);
-      setImage(
-        await new Promise<string>((res, rej) => {
+      const toDataUrl = (blob: Blob) =>
+        new Promise<string>((res, rej) => {
           const r = new FileReader();
           r.onload = () => res(String(r.result));
           r.onerror = () => rej(r.error);
           r.readAsDataURL(blob);
-        }),
+        });
+      // HEIC (iPhone) is converted once here, then both sizes are cut from the JPEG.
+      const src = await decodable(file);
+      // Full size is what gets posted (Instagram shows 1080px wide); the thumbnail is what the pages show.
+      const [full, small] = await Promise.all([
+        resizeImage(src, 1440, 0.92, { min: 4 / 5, max: 1.91 }),
+        resizeImage(src, 256, 0.8),
+      ]);
+      fullUrl = await toDataUrl(full);
+      if (id !== pickId.current) return;
+      setImage(fullUrl);
+      setThumb(await toDataUrl(small));
+    } catch (e) {
+      console.error("photo decode failed", e);
+      if (id !== pickId.current) return;
+      setImage(null);
+      setFeet(null);
+      setError(
+        "Couldn't read that photo. Try a JPEG or PNG, or take a new one.",
       );
+      return;
+    }
+    try {
+      const res = await fetch("/api/feet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: fullUrl }),
+      });
+      const d = await res.json().catch(() => null);
+      if (id !== pickId.current) return; // they picked another photo meanwhile
+      if (!res.ok)
+        setFeet({
+          status: "error",
+          message: d?.error ?? "Couldn't check the photo, try again.",
+        });
+      else setFeet({ status: "done", result: d as FeetResult, token: d.token });
     } catch {
-      setError("Couldn't read that photo.");
+      if (id === pickId.current)
+        setFeet({
+          status: "error",
+          message: "Couldn't check the photo, try again.",
+        });
     }
   }
 
   const valid =
     name.trim() &&
     image &&
+    feet?.status === "done" &&
+    feet.token &&
     /^@?[A-Za-z0-9._]{1,30}$/.test(ig.trim()) &&
     adult &&
     consent;
@@ -115,6 +168,8 @@ export function JoinClient({ code }: { code: string }) {
           name,
           items,
           image,
+          thumb,
+          feetToken: feet?.status === "done" ? feet.token : undefined,
           igUsername: ig,
           adult,
           consent,
@@ -174,16 +229,8 @@ export function JoinClient({ code }: { code: string }) {
             required
             onChange={(e) => pickPhoto(e.target.files?.[0])}
           />
-          {image && (
-            <img
-              src={image}
-              alt="Your feet"
-              width={64}
-              height={64}
-              style={{ borderRadius: "50%", objectFit: "cover" }}
-            />
-          )}
         </label>
+        {image && <FeetPreview image={image} feet={feet} />}
         <label>
           Instagram username
           <input
@@ -196,7 +243,13 @@ export function JoinClient({ code }: { code: string }) {
           />
           <span className={styles.wait}>
             Reminders come by Instagram DM. Send{" "}
-            <a href={`https://ig.me/m/${IG_HANDLE}`} target="_blank" rel="noreferrer">@{IG_HANDLE}</a>{" "}
+            <a
+              href={`https://ig.me/m/${IG_HANDLE}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              @{IG_HANDLE}
+            </a>{" "}
             a message first so they can reach you.
           </span>
         </label>
@@ -220,5 +273,83 @@ export function JoinClient({ code }: { code: string }) {
         {busy ? "Joining…" : "Join"}
       </button>
     </form>
+  );
+}
+
+/** The picked photo with the detector's boxes drawn on it, and whether it counts as a feet photo. */
+function FeetPreview({
+  image,
+  feet,
+}: {
+  image: string;
+  feet:
+    | { status: "checking" }
+    | { status: "done"; result: FeetResult; token?: string }
+    | { status: "error"; message: string }
+    | null;
+}) {
+  const result = feet?.status === "done" ? feet.result : null;
+  const pct = (v: number, of: number) =>
+    `${Math.max(0, Math.min(100, (v / of) * 100))}%`;
+  return (
+    <div style={{ display: "grid", gap: 8 }}>
+      <div style={{ position: "relative", width: "100%", maxWidth: 360 }}>
+        <img
+          src={image}
+          alt="Your feet"
+          style={{ display: "block", width: "100%", borderRadius: 12 }}
+        />
+        {result?.boxes.map((b, i) => {
+          const color = b.accept ? "#22c55e" : "#ef4444";
+          return (
+            <div
+              key={i}
+              style={{
+                position: "absolute",
+                left: pct(b.box.xmin, result.width),
+                top: pct(b.box.ymin, result.height),
+                width: pct(b.box.xmax - b.box.xmin, result.width),
+                height: pct(b.box.ymax - b.box.ymin, result.height),
+                border: `3px solid ${color}`,
+                borderRadius: 6,
+                pointerEvents: "none",
+              }}
+            >
+              <span
+                style={{
+                  position: "absolute",
+                  top: -2,
+                  left: -2,
+                  background: color,
+                  color: "#000",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  padding: "1px 5px",
+                  borderRadius: "4px 0 4px 0",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {b.label.replace(/^an? /, "")} {Math.round(b.score * 100)}%
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <p
+        role="status"
+        style={{
+          margin: 0,
+          fontWeight: 600,
+          color: result ? (result.ok ? "#16a34a" : "#dc2626") : undefined,
+        }}
+      >
+        {feet?.status === "checking" && "Checking for feet…"}
+        {feet?.status === "error" && feet.message}
+        {result?.ok && `The feet experts approve!`}
+        {result &&
+          !result.ok &&
+          `❌ We couldn't find feet in this photo${result.boxes[0] ? ` (looks like ${result.boxes[0].label.replace(/^an? /, "")})` : ""}. Pick a photo of your feet.`}
+      </p>
+    </div>
   );
 }

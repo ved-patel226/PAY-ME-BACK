@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { config } from "./config.ts";
 import { getDb } from "./db.ts";
-import { decideReply, findParticipant, HISTORY_LIMIT, type ChatStatus } from "./converse.ts";
+import { contextStart, decideReply, findParticipant, HISTORY_LIMIT, type ChatStatus } from "./converse.ts";
 import { payCollections, owedCents } from "./receipts.ts";
 import { simMessages } from "./send.ts";
 
@@ -34,13 +34,14 @@ async function inbound(phone: string, text: string) {
   const state = await simState();
   await col.insertOne({ phone, direction: "in", body: text, at: new Date() });
   const found = await findParticipant((p) => p.phone === phone);
+  const since = { phone, at: { $gte: await contextStart() } };
   const reply = await decideReply(text, {
     found,
     label: found?.p.name ?? phone,
     status: (await state.findOne({ phone }))?.status,
     setStatus: async (status, reason) => void (await state.updateOne({ phone }, { $set: { status, ...(reason && { reason }) } }, { upsert: true })),
-    history: (await col.find({ phone }).sort({ at: -1 }).limit(HISTORY_LIMIT).toArray()).reverse().slice(0, -1),
-    inboundCount: () => col.countDocuments({ phone, direction: "in" }),
+    history: (await col.find(since).sort({ at: -1 }).limit(HISTORY_LIMIT).toArray()).reverse().slice(0, -1),
+    inboundCount: () => col.countDocuments({ ...since, direction: "in" }),
   });
   if (reply) await col.insertOne({ phone, name: found?.p.name, direction: "out", body: reply, at: new Date() });
 }

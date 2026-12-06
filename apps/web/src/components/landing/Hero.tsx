@@ -71,12 +71,6 @@ export function Hero() {
                     height={1083}
                     draggable={false}
                   />
-                  <motion.span
-                    className="rc-stamp"
-                    aria-hidden="true"
-                  >
-                    OVERDUE
-                  </motion.span>
                 </div>
               </motion.div>
             </motion.div>
@@ -113,13 +107,13 @@ export function Hero() {
             className="float float--4"
             aria-hidden="true"
           >
-            <div className="pill">
-              <span className="pill__avatars">
-                <i style={{ background: "#0f9f5c" }}>S</i>
-                <i style={{ background: "#ff5a36" }}>A</i>
-                <i style={{ background: "#1f8bff" }}>J</i>
-              </span>{" "}
-              3 people tagged
+            <div className="pill pill--tagged">
+              <span className="pill__photos">
+                {["/team/0.jpg", "/team/1.jpg", "/team/2.png", "/team/3.jpg"].map((src) => (
+                  <img key={src} src={src} alt="" width={26} height={26} draggable={false} />
+                ))}
+              </span>
+              4 people tagged
             </div>
           </motion.div>
         </div>

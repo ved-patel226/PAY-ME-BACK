@@ -7,6 +7,9 @@ const withSerwist = withSerwistInit({
   disable: process.env.NODE_ENV === "development",
 });
 
-const nextConfig: NextConfig = {};
+const nextConfig: NextConfig = {
+  // The feet detector (src/lib/feet.ts) loads native ONNX Runtime and sharp binaries: don't bundle them.
+  serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node", "sharp"],
+};
 
 export default withSerwist(nextConfig);

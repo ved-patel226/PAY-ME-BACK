@@ -17,7 +17,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ code: st
     status: s.status,
     started: s.started,
     participants: s.participants.map((p) => ({
-      id: p.id, name: p.name, image: p.image, items: p.items, paid: Boolean(p.paid_at),
+      id: p.id, name: p.name, image: p.thumb ?? p.image, items: p.items, paid: Boolean(p.paid_at),
       ...(isHost ? { ig_username: p.ig_username, consent: p.consent_revoked_at ? "revoked" : p.consent_at ? "given" : "missing" } : {}),
     })),
   });

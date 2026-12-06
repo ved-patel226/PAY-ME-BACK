@@ -24,8 +24,8 @@ export function ImageCapture() {
 
   return (
     <label className={styles.picker}>
-      <span className={styles.art} aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
+      {/* <span className={styles.art} aria-hidden="true">
+        eslint-disable-next-line @next/next/no-img-element
         <img
           src="/receipt.png"
           alt=""
@@ -33,8 +33,8 @@ export function ImageCapture() {
           height={1083}
           draggable={false}
         />
-        {/* <span className={styles.scanline} /> */}
-      </span>
+        <span className={styles.scanline} />
+      </span> */}
       <span className={styles.title}>Snap or upload the receipt</span>
       <span className={styles.sub}>A flat, well-lit photo works best.</span>
       <span className={styles.cta}>Upload receipt</span>

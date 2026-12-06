@@ -1,4 +1,5 @@
 import { config } from "./config.ts";
+import { getDb } from "./db.ts";
 import { runAgent, type Msg } from "./llm.ts";
 import { postForRefusal } from "./penalty.ts";
 import { prompt } from "./prompt.ts";
@@ -16,12 +17,24 @@ export type ChatStatus = "claimed_paid" | "disputed" | "opted_out";
 /** Earlier messages passed to the model: the last 10 of the chat, minus the one being answered. */
 export const HISTORY_LIMIT = 10;
 
+const agentMeta = async () => (await getDb()).collection<{ _id: string; started_at: Date }>("agent_meta");
+
+/** Called once when the agent boots (npm run dev:agent): chats from before this are never shown to the model. */
+export async function markAgentStart(at = new Date()) {
+  await (await agentMeta()).updateOne({ _id: "agent" }, { $set: { started_at: at } }, { upsert: true });
+}
+
+/** Messages before this aren't context: the last time the agent was started. */
+export async function contextStart(): Promise<Date> {
+  return (await (await agentMeta()).findOne({ _id: "agent" }))?.started_at ?? new Date(0);
+}
+
 export interface Found { r: ReceiptRecord; p: ReceiptParticipant; owed: number }
 
 /** The most recent receipt (of the last 20) with a participant matching `match`. */
 export async function findParticipant(match: (p: ReceiptParticipant) => boolean): Promise<Found | undefined> {
   const { receipts } = await payCollections();
-  for (const r of await receipts.find({}).sort({ _id: -1 }).limit(20).toArray()) {
+  for (const r of await receipts.find({}).sort({ _id: -1 }).limit(20).project<ReceiptRecord>({ "participants.image": 0, "participants.thumb": 0 }).toArray()) {
     const p = r.participants.find(match);
     if (p) return { r, p, owed: owedCents(r).get(p.id) ?? 0 };
   }
@@ -33,9 +46,9 @@ export interface Chat {
   /** Their current status in this environment. */
   status: ChatStatus | undefined;
   setStatus(status: ChatStatus, reason?: string): Promise<void>;
-  /** Earlier messages, oldest first, not including `text`. */
+  /** Earlier messages since the agent started (contextStart), oldest first, not including `text`. */
   history: { direction: "in" | "out"; body: string }[];
-  /** How many messages they have sent in this chat, including `text`. */
+  /** How many messages they have sent since the agent started, including `text`. */
   inboundCount(): Promise<number>;
   /** For console logs. */
   label: string;

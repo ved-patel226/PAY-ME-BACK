@@ -254,7 +254,7 @@ export async function runPayAgents(now = new Date()) {
   const { receipts } = await payCollections();
   const started = await receipts
     .find({ started: true, started_at: { $gte: new Date(now.getTime() - LOOKBACK_MS) } })
-    .project<ReceiptRecord>({ "participants.image": 0 })
+    .project<ReceiptRecord>({ "participants.image": 0, "participants.thumb": 0 })
     .toArray();
 
   await Promise.all(started.map(async (summary) => {
