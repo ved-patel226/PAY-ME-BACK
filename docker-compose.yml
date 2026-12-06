@@ -1,10 +1,10 @@
 services:
   mongo:
-    image: mongo:7
+    image: mongo:4.4
     ports: ["27017:27017"]
     volumes: [mongodata:/data/db]
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      test: ["CMD", "mongo", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 3s
       timeout: 5s
       retries: 20

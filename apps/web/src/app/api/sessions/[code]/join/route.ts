@@ -1,3 +1,4 @@
+import { verifyFootPhoto } from "@/lib/footCheck";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
@@ -32,6 +33,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ code: s
   if (s.status !== "active") return NextResponse.json({ error: "This split is closed." }, { status: 410 });
 
   const { name, phone, image, igUsername } = parsed.data;
+  const verdict = await verifyFootPhoto(image);
+  if (!verdict.ok) {
+    return NextResponse.json({ error: verdict.error }, { status: 502 });
+  }
+  if (!verdict.is_barefoot) {
+    return NextResponse.json({ error: verdict.error }, { status: 422 });
+  }
   const items = [...new Set(parsed.data.items)].filter((n) => n < s.receipt.items.length);
   const digits = phone.replace(/\D/g, "");
   const existing = s.participants.find((p) => p.phone.replace(/\D/g, "") === digits);
@@ -63,3 +71,4 @@ export async function POST(req: Request, { params }: { params: Promise<{ code: s
   );
   return NextResponse.json({ id });
 }
+

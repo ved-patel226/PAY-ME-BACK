@@ -14,6 +14,8 @@ export function JoinClient({ code }: { code: string }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [image, setImage] = useState<string | null>(null);
+  const [footStatus, setFootStatus] = useState<"idle" | "checking" | "ok" | "rejected">("idle");
+  const [footMsg, setFootMsg] = useState<string | null>(null);
   const [items, setItems] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,24 +77,44 @@ export function JoinClient({ code }: { code: string }) {
 
   async function pickPhoto(file: File | undefined) {
     if (!file) return;
+    setError(null);
+    setFootMsg(null);
     try {
       const blob = await resizeImage(file, 256, 0.8);
-      setImage(
-        await new Promise<string>((res, rej) => {
-          const r = new FileReader();
-          r.onload = () => res(String(r.result));
-          r.onerror = () => rej(r.error);
-          r.readAsDataURL(blob);
-        }),
-      );
+      const dataUrl = await new Promise<string>((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result));
+        r.onerror = () => rej(r.error);
+        r.readAsDataURL(blob);
+      });
+      setImage(dataUrl);
+      setFootStatus("checking");
+
+      const res = await fetch("/api/foot-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: dataUrl }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.is_barefoot) {
+        setFootStatus("ok");
+        setFootMsg(
+          `Barefoot verified (${Math.round((data.confidence ?? 1) * 100)}%)`,
+        );
+      } else {
+        setFootStatus("rejected");
+        setFootMsg(data?.error ?? "Not a barefoot photo.");
+      }
     } catch {
-      setError("Couldn't read that photo.");
+      setFootStatus("rejected");
+      setFootMsg("Couldn't read or verify that photo.");
     }
   }
 
   const valid =
     name.trim() &&
     image &&
+    footStatus === "ok" &&
     phone.replace(/\D/g, "").length >= 10 &&
     /^@?[A-Za-z0-9._]{1,30}$/.test(ig.trim()) &&
     adult &&
@@ -182,6 +204,15 @@ export function JoinClient({ code }: { code: string }) {
             />
           )}
         </label>
+            {footStatus === "checking" && <small>Checking photo with AI…</small>}
+            {footStatus === "ok" && footMsg && (
+              <small style={{ color: "#15803d", fontWeight: 700 }}>{footMsg}</small>
+            )}
+            {footStatus === "rejected" && footMsg && (
+              <small role="alert" style={{ color: "#c4271e", fontWeight: 700 }}>
+                {footMsg}
+              </small>
+            )}
         <label>
           WhatsApp number
           <input
